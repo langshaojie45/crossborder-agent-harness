@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>AI Agent 工程与自动化工作流 · 个人技术与产出简介</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #E9EDF2;
+      font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+      color: #182230;
+      font-size: 9.5pt;
+      line-height: 1.48;
+    }
+    .page {
+      width: 210mm;
+      height: 297mm;
+      margin: 0 auto;
+      background: #FFFFFF;
+      padding: 12mm 14mm 11mm 14mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      position: relative;
+    }
+    .page-break {
+      page-break-after: always;
+      break-after: page;
+    }
+
+    /* Header */
+    .hero {
+      background: #0F2942;
+      color: #FFFFFF;
+      border-radius: 7px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .hero h1 {
+      margin: 0 0 4px 0;
+      font-size: 13.4pt;
+      font-weight: 700;
+      letter-spacing: 0.1px;
+      white-space: nowrap;
+    }
+    .hero .sub {
+      font-size: 9pt;
+      color: #D2DFEC;
+      margin: 0;
+    }
+    .hero-meta {
+      margin-top: 6px;
+      font-size: 8.5pt;
+      color: #A8C0D6;
+    }
+    .hero-badge {
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 6px;
+      padding: 8px 12px;
+      text-align: right;
+    }
+    .hero-badge .tag {
+      display: inline-block;
+      background: #0D7A6F;
+      color: #FFFFFF;
+      font-size: 7.5pt;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+    .hero-badge a {
+      display: block;
+      color: #FFFFFF;
+      font-family: "Consolas", "Cascadia Code", monospace;
+      font-size: 8pt;
+      text-decoration: underline;
+    }
+
+    /* Proof KPI Bar */
+    .proof-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .proof-card {
+      background: #F6F8FA;
+      border: 1px solid #D9E0E8;
+      border-top: 2.5px solid #0F2942;
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .proof-card.teal { border-top-color: #0D7A6F; }
+    .proof-card .val {
+      font-size: 11.5pt;
+      font-weight: 700;
+      color: #0F2942;
+      font-variant-numeric: tabular-nums;
+    }
+    .proof-card .lbl {
+      font-size: 7.8pt;
+      color: #526071;
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    /* Section Headings */
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1.5px solid #0F2942;
+      padding-bottom: 3px;
+      margin: 12px 0 8px 0;
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 10.4pt;
+      font-weight: 700;
+      color: #0F2942;
+      white-space: nowrap;
+    }
+    .sec-head span {
+      font-size: 7.8pt;
+      color: #526071;
+      white-space: nowrap;
+    }
+
+    /* Tool Layers */
+    .layer-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .layer-box {
+      border: 1px solid #D9E0E8;
+      border-radius: 6px;
+      padding: 9px 12px;
+      background: #FFFFFF;
+    }
+    .layer-box.accent {
+      background: #F7FAFC;
+      border-left: 3.5px solid #0F2942;
+    }
+    .layer-box.teal-accent {
+      background: #F6FBFA;
+      border-left: 3.5px solid #0D7A6F;
+    }
+    .layer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .layer-title {
+      font-weight: 700;
+      font-size: 9.5pt;
+      color: #0F2942;
+    }
+    .layer-role {
+      font-size: 7.8pt;
+      font-weight: 600;
+      color: #0D7A6F;
+      background: #E6F4F2;
+      padding: 1px 7px;
+      border-radius: 4px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 5px;
+    }
+    .chip {
+      font-size: 7.8pt;
+      font-weight: 600;
+      padding: 1.5px 7px;
+      border-radius: 4px;
+      background: #EDF2F7;
+      color: #182230;
+      border: 1px solid #D9E0E8;
+    }
+    .chip.dark {
+      background: #0F2942;
+      color: #FFFFFF;
+      border-color: #0F2942;
+    }
+    .layer-desc {
+      margin: 0;
+      font-size: 8.5pt;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    /* Architecture Diagram Box */
+    .arch-box {
+      border: 1px solid #D9E0E8;
+      border-radius: 6px;
+      background: #F9FBFD;
+      padding: 8px 10px 6px 10px;
+    }
+    .arch-caption {
+      font-size: 7.8pt;
+      color: #526071;
+      text-align: center;
+      margin-top: 3px;
+    }
+
+    /* Page 2 Spotlight Case */
+    .spotlight {
+      border: 1.5px solid #0D7A6F;
+      border-radius: 7px;
+      background: #FAFCFC;
+      padding: 11px 14px;
+    }
+    .spot-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .spot-title {
+      font-size: 11pt;
+      font-weight: 700;
+      color: #0F2942;
+      margin: 0;
+    }
+    .spot-badge {
+      background: #0D7A6F;
+      color: #FFFFFF;
+      font-size: 7.5pt;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .spot-link {
+      font-family: "Consolas", monospace;
+      font-size: 8.2pt;
+      color: #0D7A6F;
+      font-weight: 600;
+      text-decoration: underline;
+    }
+    .spot-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+      margin-top: 7px;
+    }
+    .spot-col {
+      background: #FFFFFF;
+      border: 1px solid #E1E7EE;
+      border-radius: 5px;
+      padding: 7px 9px;
+      font-size: 8.3pt;
+    }
+    .spot-col strong {
+      display: block;
+      color: #0F2942;
+      margin-bottom: 3px;
+      font-size: 8.5pt;
+    }
+    .spot-bar {
+      margin-top: 7px;
+      background: #FFF4E8;
+      border: 1px solid #F2D3B3;
+      border-radius: 5px;
+      padding: 6px 9px;
+      font-size: 8.2pt;
+      color: #7C3D00;
+    }
+
+    /* Cases 02-04 */
+    .case-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .case-card {
+      border: 1px solid #D9E0E8;
+      border-radius: 6px;
+      padding: 8px 12px;
+      background: #FFFFFF;
+    }
+    .case-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .case-head strong {
+      font-size: 9.5pt;
+      color: #0F2942;
+    }
+    .case-tag {
+      font-size: 7.5pt;
+      background: #EDF2F7;
+      color: #0F2942;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .case-card p {
+      margin: 2px 0;
+      font-size: 8.4pt;
+      color: #334155;
+    }
+
+    /* Readiness Pillars */
+    .pillar-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .pillar {
+      background: #F6F8FA;
+      border: 1px solid #D9E0E8;
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .pillar strong {
+      display: block;
+      font-size: 8.8pt;
+      color: #0F2942;
+      margin-bottom: 3px;
+    }
+    .pillar p {
+      margin: 0;
+      font-size: 8pt;
+      color: #475569;
+      line-height: 1.4;
+    }
+
+    /* Footer */
+    .footer {
+      border-top: 1px solid #D9E0E8;
+      padding-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 7.8pt;
+      color: #526071;
+    }
+    .footer strong { color: #0F2942; }
+
+    @media print {
+      body { background: #FFFFFF; }
+      .page { margin: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= PAGE 1 ================= -->
+  <section class="page page-break">
+    <div>
+      <!-- Top Header (可按需在下方 hero-meta 中补充你的姓名 / 电话 / 学校) -->
+      <header class="hero">
+        <div>
+          <h1>AI Agent 工程与自动化工作流 · 个人技术与产出简介</h1>
+          <p class="sub">大三在读｜专注 Agent Harness 编排、云端多模型路由与端到端业务闭环落地</p>
+          <div class="hero-meta">定位：非“只会玩聊天框”的学生开发者，具备独立需求拆解、全栈实现与 Linux 生产运维能力</div>
+        </div>
+        <div class="hero-badge">
+          <span class="tag">线上实时可验货</span>
+          <a href="https://101.201.108.202/crossborder/">101.201.108.202/crossborder/</a>
+        </div>
+      </header>
+
+      <!-- Proof KPI Bar -->
+      <div class="proof-grid">
+        <div class="proof-card">
+          <div class="val">1 套云端生产底座</div>
+          <div class="lbl">独立维护 Linux + Docker + Caddy HTTPS + Magpie 多模型网关</div>
+        </div>
+        <div class="proof-card teal">
+          <div class="val">4 套线上真实产出</div>
+          <div class="lbl">跨境工作台 / 定时内容工厂 / 浏览器调度 / 多端学习与 PDF 管线</div>
+        </div>
+        <div class="proof-card">
+          <div class="val">¥0.07 / 次</div>
+          <div class="lbl">跨境全链路多模型分层路由实测成本，服务常驻仅占 38MB 内存</div>
+        </div>
+        <div class="proof-card teal">
+          <div class="val">规则与代码解耦</div>
+          <div class="lbl">Markdown SOP 热更新 + 确定性规则拦截 + 人工确认卡点</div>
+        </div>
+      </div>
+
+      <!-- Section 1: Toolchain -->
+      <div class="sec-head">
+        <h2>一、日常主力工具链与工程栈（AI 生产化方案）</h2>
+        <span>从“单轮问答 / 拖拉拽”升级至 Agent Harness 工程范式</span>
+      </div>
+
+      <div class="layer-stack">
+        <div class="layer-box accent">
+          <div class="layer-top">
+            <span class="layer-title">Layer 1 · AI Agent 与 Harness 工程编排层</span>
+            <span class="layer-role">主力工作方式</span>
+          </div>
+          <div class="chips">
+            <span class="chip dark">Claude Code</span>
+            <span class="chip dark">Antigravity</span>
+            <span class="chip dark">DeepSeek Harness</span>
+            <span class="chip">ZCode</span>
+            <span class="chip">CC Switch</span>
+            <span class="chip">ClawdShelf</span>
+            <span class="chip">WorkBuddy</span>
+          </div>
+          <p class="layer-desc">
+            日常研发与自动化构建围绕 <strong>Agent Harness</strong> 范式展开：通过纯文本 <strong>Skills / SOP 规范</strong>约束 Agent 行为、以 <strong>MCP / CLI</strong> 连接本地与云端工具、拆分多子 Agent 并行探索，并用<strong>确定性代码校验 + 报错自愈重试</strong>代替脆弱的人工盯盘与静态连线。
+          </p>
+        </div>
+
+        <div class="layer-box teal-accent">
+          <div class="layer-top">
+            <span class="layer-title">Layer 2 · 云端多模型网关与成本路由层</span>
+            <span class="layer-role">控成本 / 防单点失效</span>
+          </div>
+          <div class="chips">
+            <span class="chip dark">Magpie AI 网关</span>
+            <span class="chip">Claude</span>
+            <span class="chip">DeepSeek Pro / Flash</span>
+            <span class="chip">Gemini</span>
+            <span class="chip">ChatGPT</span>
+            <span class="chip">Kimi</span>
+            <span class="chip">豆包</span>
+          </div>
+          <p class="layer-desc">
+            不局限于网页对话或单一厂商：在云服务器自主部署并运维 <strong>Magpie</strong> 统一 OpenAI 协议网关，按任务环节做分级路由——<strong>采集清洗与常规起草走低价 Flash 模型，深度归因与合规终审走高推理 Pro 模型</strong>，自带异常容灾切换与 Token 成本实时审计。
+          </p>
+        </div>
+
+        <div class="layer-box">
+          <div class="layer-top">
+            <span class="layer-title">Layer 3 · 全栈开发、跨端与生产运维底座</span>
+            <span class="layer-role">独立交付上线</span>
+          </div>
+          <div class="chips">
+            <span class="chip">VS Code</span>
+            <span class="chip">PyCharm Pro</span>
+            <span class="chip">Anaconda</span>
+            <span class="chip">GitHub / 私有 Gitea</span>
+            <span class="chip">Docker</span>
+            <span class="chip">Caddy HTTPS</span>
+            <span class="chip">systemd</span>
+            <span class="chip">Playwright</span>
+            <span class="chip">frp 内网穿透</span>
+            <span class="chip">微信开发者工具</span>
+            <span class="chip">DevEco Studio</span>
+            <span class="chip">VMware / Obsidian</span>
+          </div>
+          <p class="layer-desc">
+            熟练使用 Python（FastAPI / Asyncio / SQLite）、Web 前后端轻量看板、无头浏览器自动化及小程序/跨端工程；习惯用 Git 版本管理与私有 Gitea 托管，能直接在 Linux 生产机完成容器编排、反向代理与内存限额调优。
+          </p>
+        </div>
+      </div>
+
+      <!-- Section 2: Cloud Architecture SVG -->
+      <div class="sec-head">
+        <h2>二、个人云服务器生产架构图（线上实际运行拓扑）</h2>
+        <span>同一台低配云主机高效承载网关、代码仓与 4 套业务自动化服务</span>
+      </div>
+
+      <div class="arch-box">
+        <svg viewBox="0 0 760 198" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="PingFang SC, Microsoft YaHei, sans-serif">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#526071"/>
+            </marker>
+            <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D7A6F"/>
+            </marker>
+          </defs>
+
+          <!-- Column 1: Ingress & Ops -->
+          <rect x="6" y="8" width="176" height="182" rx="6" fill="#FFFFFF" stroke="#C9D3DF" stroke-width="1.2"/>
+          <rect x="6" y="8" width="176" height="24" rx="6" fill="#0F2942"/>
+          <text x="94" y="24" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">入口网关与安全底座</text>
+
+          <rect x="16" y="42" width="156" height="32" rx="4" fill="#F1F5F9" stroke="#CBD5E1"/>
+          <text x="94" y="56" text-anchor="middle" fill="#0F2942" font-size="9.5" font-weight="700">Caddy HTTPS 反向代理</text>
+          <text x="94" y="68" text-anchor="middle" fill="#526071" font-size="8">自动证书 · SSE 流式透传</text>
+
+          <rect x="16" y="82" width="156" height="32" rx="4" fill="#F1F5F9" stroke="#CBD5E1"/>
+          <text x="94" y="96" text-anchor="middle" fill="#0F2942" font-size="9.5" font-weight="700">Server Hub 服务门户</text>
+          <text x="94" y="108" text-anchor="middle" fill="#526071" font-size="8">统一入口聚合 · 健康状态监控</text>
+
+          <rect x="16" y="122" width="156" height="28" rx="4" fill="#F8FAFC" stroke="#CBD5E1"/>
+          <text x="94" y="140" text-anchor="middle" fill="#334155" font-size="8.5">frps 内网穿透 + fail2ban 防护</text>
+
+          <rect x="16" y="156" width="156" height="26" rx="4" fill="#F8FAFC" stroke="#CBD5E1"/>
+          <text x="94" y="173" text-anchor="middle" fill="#334155" font-size="8.5">私有 Gitea 仓库 + Docker/systemd</text>
+
+          <!-- Arrows Col 1 -> Col 2 -->
+          <line x1="182" y1="58" x2="218" y2="58" stroke="#526071" stroke-width="1.4" marker-end="url(#arrow)"/>
+          <line x1="182" y1="138" x2="218" y2="138" stroke="#526071" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+          <!-- Column 2: AI Engine & Harness -->
+          <rect x="220" y="8" width="242" height="182" rx="6" fill="#F5FBF9" stroke="#0D7A6F" stroke-width="1.3"/>
+          <rect x="220" y="8" width="242" height="24" rx="6" fill="#0D7A6F"/>
+          <text x="341" y="24" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">核心 AI 路由与 Harness 校验引擎</text>
+
+          <rect x="232" y="42" width="218" height="44" rx="5" fill="#FFFFFF" stroke="#99D3CB"/>
+          <text x="341" y="57" text-anchor="middle" fill="#0F2942" font-size="9.5" font-weight="700">Magpie 多模型 AI 网关 (:8000)</text>
+          <text x="341" y="70" text-anchor="middle" fill="#334155" font-size="8">Flash(起草) + Pro(洞察/修复) + 兜底容灾</text>
+          <text x="341" y="81" text-anchor="middle" fill="#0D7A6F" font-size="7.8">统一 OpenAI 协议 · Token 与耗时计量</text>
+
+          <rect x="232" y="94" width="218" height="42" rx="5" fill="#FFFFFF" stroke="#99D3CB"/>
+          <text x="341" y="109" text-anchor="middle" fill="#0F2942" font-size="9.5" font-weight="700">SOP Rules (Markdown Skills)</text>
+          <text x="341" y="122" text-anchor="middle" fill="#334155" font-size="8">评论洞察规则 · 多语种规范 · 违禁词红线</text>
+          <text x="341" y="132" text-anchor="middle" fill="#526071" font-size="7.8">运营改文档即热生效，无需改代码</text>
+
+          <rect x="232" y="144" width="218" height="38" rx="5" fill="#FFF4E8" stroke="#E8B886"/>
+          <text x="341" y="159" text-anchor="middle" fill="#7C3D00" font-size="9.2" font-weight="700">Deterministic Harness 确定性回路</text>
+          <text x="341" y="173" text-anchor="middle" fill="#7C3D00" font-size="8">[R#] 证据校验 · 违禁词拦截 · 自动打回重写</text>
+
+          <!-- Arrows Col 2 -> Col 3 -->
+          <line x1="462" y1="48" x2="498" y2="38" stroke="#0D7A6F" stroke-width="1.4" marker-end="url(#arrow-teal)"/>
+          <line x1="462" y1="88" x2="498" y2="82" stroke="#526071" stroke-width="1.3" marker-end="url(#arrow)"/>
+          <line x1="462" y1="126" x2="498" y2="126" stroke="#526071" stroke-width="1.3" marker-end="url(#arrow)"/>
+          <line x1="462" y1="164" x2="498" y2="168" stroke="#526071" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+          <!-- Column 3: 4 Production Outputs -->
+          <rect x="500" y="8" width="254" height="182" rx="6" fill="#FFFFFF" stroke="#C9D3DF" stroke-width="1.2"/>
+          <rect x="500" y="8" width="254" height="24" rx="6" fill="#0F2942"/>
+          <text x="627" y="24" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">线上运行业务系统（4 项真实产出）</text>
+
+          <rect x="510" y="38" width="234" height="34" rx="4" fill="#E6F4F2" stroke="#0D7A6F" stroke-width="1.2"/>
+          <text x="627" y="52" text-anchor="middle" fill="#0F2942" font-size="9.2" font-weight="700">1. 跨境出海 Agent 工作台 (/crossborder/)</text>
+          <text x="627" y="65" text-anchor="middle" fill="#0D7A6F" font-size="8">选品洞察 + 合规自愈 + 多语种上架 + CSV/HTML导出</text>
+
+          <rect x="510" y="78" width="234" height="32" rx="4" fill="#F8FAFC" stroke="#CBD5E1"/>
+          <text x="627" y="92" text-anchor="middle" fill="#0F2942" font-size="9" font-weight="700">2. AI 每日内容自动生产工厂</text>
+          <text x="627" y="104" text-anchor="middle" fill="#526071" font-size="7.8">抓取 → LLM 出稿 → TTS 合成 → 07:00 定时推送</text>
+
+          <rect x="510" y="116" width="234" height="32" rx="4" fill="#F8FAFC" stroke="#CBD5E1"/>
+          <text x="627" y="130" text-anchor="middle" fill="#0F2942" font-size="9" font-weight="700">3. Playwright 浏览器自动化调度引擎</text>
+          <text x="627" y="142" text-anchor="middle" fill="#526071" font-size="7.8">无头浏览器 RPA 执行 + Worker 队列 + Web 面板</text>
+
+          <rect x="510" y="154" width="234" height="30" rx="4" fill="#F8FAFC" stroke="#CBD5E1"/>
+          <text x="627" y="167" text-anchor="middle" fill="#0F2942" font-size="9" font-weight="700">4. 多端智能学习系统 &amp; PDF 交付管线</text>
+          <text x="627" y="179" text-anchor="middle" fill="#526071" font-size="7.8">多终端同步 + 规则校验 + 渲染分发与文件门户</text>
+        </svg>
+        <div class="arch-caption">图：全套能力均部署于阿里云生产节点，统一收敛在自有网关与容器/systemd 体系下，可直接现场拆解演示。</div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span>第 1 / 2 页 · 工具链与云端工程架构</span>
+      <span><strong>在线可验证地址：</strong>https://101.201.108.202/crossborder/</span>
+    </footer>
+  </section>
+
+  <!-- ================= PAGE 2 ================= -->
+  <section class="page">
+    <div>
+      <div class="sec-head" style="margin-top:0;">
+        <h2>三、已上线真实产出案例（重点贴合出海与自动化工作流）</h2>
+        <span>以下系统均已实际部署并长期/实时运行，拒绝“PPT 项目”</span>
+      </div>
+
+      <!-- Case 01 Spotlight -->
+      <div class="spotlight">
+        <div class="spot-head">
+          <div>
+            <h3 class="spot-title">案例 01｜跨境出海 Agent Harness 自动化工作台（专为出海场景打造）</h3>
+            <a class="spot-link" href="https://101.201.108.202/crossborder/">现场体验入口：https://101.201.108.202/crossborder/</a>
+          </div>
+          <span class="spot-badge">可现场在线实测</span>
+        </div>
+
+        <div class="spot-grid">
+          <div class="spot-col">
+            <strong>解决的跨境业务痛点</strong>
+            人工梳理海外差评耗时且易漏；普通 AI 常编造结论；Listing 易误触平台违禁词（如 100%、guaranteed、FDA 等）引发下架；传统写死爬虫或低代码连线难以维护。
+          </div>
+          <div class="spot-col">
+            <strong>工程实现与 Harness 底座</strong>
+            FastAPI + SSE 实时流式看板 + Magpie 多模型分级路由 + 可在线修改热更新的 Markdown SOP 规则库 + Python 确定性校验器 + 人工审核卡点（HitL）。
+          </div>
+        </div>
+
+        <div class="spot-bar">
+          <strong>实测可验证结果：</strong>
+          内置美/德/日三区实战样本，一键执行即输出带 <strong>[R#] 原文点击溯源</strong> 的 4 大痛点量化洞察、多语种 Listing、中文回译与 TikTok 30s 脚本；开启压测后系统现场拦截 <code>100%</code> / <code>guaranteed</code> / <code>best in the world</code> 等违规词并在 1 轮内自动重写通过，最终一键导出独立 HTML 报告与 UTF-8 Excel CSV。<strong>全链路实测成本仅约 ¥0.073/次，服务端常驻内存 38MB。</strong>
+        </div>
+      </div>
+
+      <!-- Cases 02 - 04 -->
+      <div class="case-stack" style="margin-top:11px; gap:10px;">
+        <div class="case-card">
+          <div class="case-head">
+            <strong>案例 02｜AI 每日内容自动化生产工厂（云端无人值守定时交付）</strong>
+            <span class="case-tag">systemd 定时调度 · 生产级稳定性</span>
+          </div>
+          <p><strong>系统链路：</strong>Python 自动化采集脚本每日 07:00 自动抓取行业资讯 → 调用 LLM 按模板结构化生成图文稿件 → 接入 TTS 自动合成语音播报 → 写入历史记录并触发推送通知，配套独立 Web 阅读后台。</p>
+          <p><strong>证明的能力：</strong>不是手动点一次跑一次的玩具脚本，而是具备异常容错、日志审计、内存限额与多日连续无人值守交付能力的自动化工作流。</p>
+        </div>
+
+        <div class="case-card">
+          <div class="case-head">
+            <strong>案例 03｜无头浏览器自动化与异步任务调度引擎</strong>
+            <span class="case-tag">Playwright RPA · Worker 队列</span>
+          </div>
+          <p><strong>系统链路：</strong>基于 Playwright 构建复杂网页状态机与表单自动交互流，结合后台异步 Worker 队列调度与 Web 状态监控面板，通过 Caddy 安全反代发布。</p>
+          <p><strong>对出海业务的迁移价值：</strong>针对<strong>没有开放 API 的海外电商后台、选品工具或社媒发布页</strong>，可直接复用此引擎实现自动抓数、草稿自动填报与批量运营操作。</p>
+        </div>
+
+        <div class="case-card">
+          <div class="case-head">
+            <strong>案例 04｜多端智能学习系统与自动化 PDF 排版分发管线</strong>
+            <span class="case-tag">多用户实操运行 · 文档交付闭环</span>
+          </div>
+          <p><strong>系统链路：</strong>云端运行多用户同步训练端、全局监控管理台及 PDF AI 解析入库接口；本地构建词表规则校验脚本、无头浏览器高清 PDF 渲染流水线与 WebDAV 云端自动上传同步。</p>
+          <p><strong>证明的能力：</strong>打通“大模型生成 → 本地规则硬校验 → 自动化文档/网页产物导出 → 多端云同步”完整链路，并已服务多名真实终端用户稳定使用。</p>
+        </div>
+      </div>
+
+      <!-- Readiness Section -->
+      <div class="sec-head" style="margin-top:14px;">
+        <h2>四、为什么能以极低学习成本直接胜任团队岗位</h2>
+        <span>直接打消“带人成本高、学生只会理论、系统不可交接”顾虑</span>
+      </div>
+
+      <div class="pillar-grid">
+        <div class="pillar">
+          <strong>1. 拿到需求即可独立闭环</strong>
+          <p>具备从业务 SOP 拆解、Agent 流水线编排、Web 操作界面开发到 Linux 云端部署上线的完整单兵交付能力，无需专人手把手教基础工程。</p>
+        </div>
+        <div class="pillar">
+          <strong>2. 业务可控，团队易于接手</strong>
+          <p>坚持“规则文档（Skills）与代码解耦 + 确定性校验 + HitL 人工审核”设计，运营同学改 Markdown 文档即可调整策略，不会因人员流动而废掉。</p>
+        </div>
+        <div class="pillar">
+          <strong>3. 强成本与结果导向意识</strong>
+          <p>熟悉多模型快慢分流与 Token 监控，关注实际省下了多少运营工时、拦截了多少违规风险、每次运行花了几分钱，以可验证产出说话。</p>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span><strong>备注：</strong>支持面试现场打开云端代码与工作台，现场修改 SOP 规则并按贵司真实出海商品跑通演示。</span>
+      <span>第 2 / 2 页</span>
+    </footer>
+  </section>
+
+</body>
+</html>

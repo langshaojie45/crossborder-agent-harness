@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>跨境出海工作台 · Agent Harness</title>
+  <link rel="stylesheet" href="static/styles.css?v=3">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">CB</div>
+      <span class="brand-title">跨境出海工作台</span>
+    </div>
+
+    <nav class="main-nav" aria-label="主功能区">
+      <button class="nav-btn active" data-view="workspace">工作台</button>
+      <button class="nav-btn" data-view="skills">规则配置</button>
+      <button class="nav-btn" data-view="routing">模型与成本</button>
+    </nav>
+
+    <div class="gateway-pill" id="gatewayStatus">
+      <span class="dot"></span>
+      <span id="gatewayText">检测中</span>
+    </div>
+  </header>
+
+  <!-- View 1: Minimalist 2-Zone Workspace -->
+  <main class="view active" id="view-workspace">
+    <div class="shell">
+      <!-- Left Calm Sidebar -->
+      <aside class="sidebar">
+        <div class="side-section">
+          <div class="side-label">演示商品</div>
+          <div class="preset-list" id="presetRow"></div>
+          <button type="button" class="link-btn" id="openCustomBtn">+ 自定义商品与评论</button>
+        </div>
+
+        <div class="side-section">
+          <label class="toggle-line">
+            <input id="stressTestToggle" type="checkbox" checked>
+            <span>合规压测（触发违禁词自动拦截）</span>
+          </label>
+          <button type="button" class="btn primary full" id="runBtn">启动 AI 流水线</button>
+          <div class="run-status-line" id="runStateLabel">就绪</div>
+        </div>
+
+        <div class="side-divider"></div>
+
+        <div class="side-section">
+          <div class="side-label">最近运行</div>
+          <div class="recent-list" id="recentRunsList">
+            <div class="side-empty">加载中...</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Pure White Canvas -->
+      <section class="canvas">
+        <div class="canvas-inner">
+          <!-- Canvas Header Row -->
+          <div class="canvas-head">
+            <div class="canvas-title-wrap">
+              <h1 id="canvasProductTitle">跨境出海选品与合规上架工作台</h1>
+              <div class="canvas-meta" id="canvasMeta">选择左侧商品并启动流水线，自动产出洞察、合规文案与短视频脚本</div>
+            </div>
+            <div class="canvas-actions hidden" id="canvasActions">
+              <a class="btn ghost small" id="btnExportHtml" target="_blank" rel="noopener">HTML 报告</a>
+              <a class="btn ghost small" id="btnExportCsv" download>导出 Excel</a>
+              <button type="button" class="btn teal small" id="approveBtn">审核放行</button>
+              <span class="approved-pill hidden" id="approvedPill">✓ 已审核放行</span>
+            </div>
+          </div>
+
+          <!-- Slim 1-Line 5-Step Progress Rail -->
+          <div class="stepper" id="stepperRail" aria-label="流水线进度">
+            <button type="button" class="step-item" data-stage="ingest" data-target-tab="insight">
+              <span class="step-dot">1</span>
+              <span class="step-name">采集编码</span>
+            </button>
+            <div class="step-line"></div>
+            <button type="button" class="step-item" data-stage="insight" data-target-tab="insight">
+              <span class="step-dot">2</span>
+              <span class="step-name">痛点洞察</span>
+            </button>
+            <div class="step-line"></div>
+            <button type="button" class="step-item" data-stage="draft" data-target-tab="listing">
+              <span class="step-dot">3</span>
+              <span class="step-name">多语种文案</span>
+            </button>
+            <div class="step-line"></div>
+            <button type="button" class="step-item" data-stage="validate" data-target-tab="listing">
+              <span class="step-dot">4</span>
+              <span class="step-name" id="step4Label">合规拦截自愈</span>
+            </button>
+            <div class="step-line"></div>
+            <button type="button" class="step-item" data-stage="hitl" data-target-tab="listing">
+              <span class="step-dot">5</span>
+              <span class="step-name">审核交付</span>
+            </button>
+          </div>
+
+          <!-- Clean Underline Tab Bar -->
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="insight">选品洞察</button>
+            <button class="tab-btn" data-tab="listing">上架文案与合规</button>
+            <button class="tab-btn" data-tab="social">TikTok 脚本</button>
+            <button class="tab-btn" data-tab="logs">执行日志</button>
+          </div>
+
+          <!-- Tab 1: Insight -->
+          <div class="tab-pane active" id="tab-insight">
+            <div class="empty-state" id="insightEmpty">点击左侧「启动 AI 流水线」生成海外买家痛点分析与改进建议。</div>
+            <div id="insightContent" class="hidden"></div>
+          </div>
+
+          <!-- Tab 2: Listing & Compliance -->
+          <div class="tab-pane" id="tab-listing">
+            <div class="empty-state" id="listingEmpty">运行完成后，将展示违禁词拦截对比与本地化上架详情页预览。</div>
+            <div id="listingContent" class="hidden"></div>
+          </div>
+
+          <!-- Tab 3: TikTok Script -->
+          <div class="tab-pane" id="tab-social">
+            <div class="empty-state" id="socialEmpty">运行完成后，将展示 TikTok 30 秒带货分镜脚本。</div>
+            <div id="socialContent" class="hidden"></div>
+          </div>
+
+          <!-- Tab 4: Execution Logs -->
+          <div class="tab-pane" id="tab-logs">
+            <div id="traceList" class="trace-list">
+              <div class="empty-state">暂无本次执行轨迹。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- View 2: Skills -->
+  <main class="view" id="view-skills">
+    <div class="subpage-wrap">
+      <div class="skills-grid">
+        <aside class="sub-side">
+          <div class="side-label">SOP 规则文档</div>
+          <p class="muted small-p">业务人员可直接编辑保存，无需改代码，下次运行立即生效。</p>
+          <div id="skillList" class="skill-nav"></div>
+        </aside>
+        <section class="sub-main">
+          <div class="sub-head">
+            <div>
+              <h2 id="activeSkillTitle">选择一个规则文件</h2>
+              <div class="muted" id="activeSkillDesc"></div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn ghost small" id="resetSkillBtn">恢复默认</button>
+              <button type="button" class="btn primary small" id="saveSkillBtn">保存规则</button>
+            </div>
+          </div>
+          <textarea id="skillEditor" class="code-editor" rows="24" spellcheck="false"></textarea>
+          <div class="save-msg" id="skillSaveMsg"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- View 3: Routing & Telemetry -->
+  <main class="view" id="view-routing">
+    <div class="subpage-wrap">
+      <div class="routing-grid">
+        <section class="sub-side-wide">
+          <div class="sub-head">
+            <h2>Magpie 模型路由策略</h2>
+            <button type="button" class="btn primary small" id="saveRoutingBtn">保存策略</button>
+          </div>
+          <p class="muted small-p">快模型负责起草与清洗，强推理模型负责深度归因与合规修复，兼顾准确率与成本。</p>
+          <div id="routingFormBox" class="routing-form"></div>
+          <div class="save-msg" id="routingSaveMsg"></div>
+        </section>
+
+        <section class="sub-main">
+          <div class="sub-head">
+            <h2>运行成本与调用明细</h2>
+            <button type="button" class="btn ghost small" id="refreshTelemetryBtn">刷新</button>
+          </div>
+          <div id="telemetryCards" class="metric-strip"></div>
+          <div class="table-wrap" style="margin-top:18px;">
+            <table class="data-table" id="callsTable">
+              <thead>
+                <tr>
+                  <th>运行编号</th>
+                  <th>环节</th>
+                  <th>模型</th>
+                  <th>耗时</th>
+                  <th>Tokens (推理)</th>
+                  <th>估算成本</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Custom Product & Reviews Modal -->
+  <dialog id="customModal" class="modal modal-lg">
+    <div class="modal-head">
+      <strong>自定义商品资料与海外评论</strong>
+      <button type="button" class="btn ghost small" id="closeCustomBtn">关闭</button>
+    </div>
+    <form id="customForm" class="form-stack">
+      <label class="field">
+        <span>商品名称</span>
+        <input id="productName" required placeholder="例如：Wireless Motion-Sensor Cat Water Fountain">
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>目标站点</span>
+          <select id="marketSelect">
+            <option value="US">US（美国站 · 英语）</option>
+            <option value="DE">DE（德国站 · 德语）</option>
+            <option value="JP">JP（日本站 · 日语）</option>
+            <option value="UK">UK（英国站 · 英语）</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>目标渠道</span>
+          <input id="platformInput" value="Amazon US + TikTok Shop" required>
+        </label>
+      </div>
+      <label class="field">
+        <span>我方核心卖点</span>
+        <textarea id="sellingPoints" rows="3" required placeholder="输入产品结构差异化、材质、认证或包装优势"></textarea>
+      </label>
+      <label class="field">
+        <span>竞品海外评论样本（每行一条，自动绑定 [R#] 编号）</span>
+        <textarea id="reviewsText" rows="7" required placeholder="[R1] 5★ ..."></textarea>
+      </label>
+      <label class="field">
+        <span>参考商品页链接（选填）</span>
+        <input id="referenceUrl" type="url" placeholder="https://...（留空则直接分析上方评论样本）">
+      </label>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost small" id="saveCustomOnlyBtn">仅保存</button>
+        <button type="submit" class="btn primary small">保存并立即运行</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Evidence Modal -->
+  <dialog id="evidenceDialog" class="modal">
+    <div class="modal-head">
+      <strong id="evidenceTitle">原始买家评论证据</strong>
+      <button type="button" class="btn ghost small" id="closeEvidenceBtn">关闭</button>
+    </div>
+    <p id="evidenceBody" class="evidence-body"></p>
+  </dialog>
+
+  <script src="static/app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[Unit]
+Description=CrossBorder Agent Harness Workbench
+After=network.target docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/crossborder-harness
+EnvironmentFile=/etc/crossborder-harness.env
+ExecStart=/usr/bin/python3 -m uvicorn app:app --host 127.0.0.1 --port 18100
+Restart=always
+RestartSec=3
+MemoryMax=180M
+
+[Install]
+WantedBy=multi-user.target
