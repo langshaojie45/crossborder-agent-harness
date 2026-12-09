@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import time
 from pathlib import Path
@@ -40,6 +41,18 @@ from importers import (
     parse_sku_batch_upload,
 )
 from presets import get_presets
+from home_decor import (
+    HOME_DECOR_PRESETS,
+    audit_sku_matrix,
+    build_home_decor_template_csv,
+    export_amazon_flat_file_csv,
+    export_shopify_variants_csv,
+    generate_variant_matrix,
+    inspect_and_pack_images,
+    parse_home_decor_upload,
+    polish_home_decor_listing,
+    scan_home_decor_compliance,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -552,4 +565,146 @@ async def api_batch_export_csv(batch_id: str) -> Response:
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{batch_id}-audit.csv"'},
+    )
+
+
+# ---------------- Home-Decor Multi-SKU Archiving & Compliance Workbench ----------------
+class HomeDecorMatrixBody(BaseModel):
+    mode: str = Field(default="audit", max_length=24)  # "audit" or "expand"
+    rows: list[dict[str, Any]] = Field(default_factory=list)
+    parent_sku: str = Field(default="HD-SKU-01", max_length=80)
+    colors: str = Field(default="", max_length=600)
+    sizes: str = Field(default="", max_length=600)
+    pkg_dims: str = Field(default="36*28*7 cm", max_length=80)
+    weight: str = Field(default="1.35 kg", max_length=40)
+    price: float = Field(default=39.99)
+    cost_cny: float = Field(default=62.0)
+    selling_points: str = Field(default="", max_length=3000)
+    raw_title: str = Field(default="", max_length=500)
+    raw_bullets: list[str] = Field(default_factory=list)
+    raw_keywords: str = Field(default="", max_length=800)
+
+
+class HomeDecorPolishBody(BaseModel):
+    market: str = Field(default="US", max_length=12)
+    product_name: str = Field(default="", max_length=250)
+    selling_points: str = Field(default="", max_length=3000)
+    raw_title: str = Field(default="", max_length=500)
+    raw_bullets: list[str] = Field(default_factory=list)
+    raw_keywords: str = Field(default="", max_length=800)
+
+
+class HomeDecorImagePackBody(BaseModel):
+    images: list[dict[str, Any]] = Field(..., min_length=1)
+
+
+class HomeDecorExportBody(BaseModel):
+    rows: list[dict[str, Any]] = Field(default_factory=list)
+    polished: dict[str, Any] | None = None
+    raw_title: str = Field(default="")
+    raw_bullets: list[str] = Field(default_factory=list)
+    raw_keywords: str = Field(default="")
+
+
+@app.get("/api/homedecor/presets")
+async def api_homedecor_presets() -> dict[str, Any]:
+    return {"presets": HOME_DECOR_PRESETS}
+
+
+@app.get("/api/homedecor/template.csv")
+async def api_homedecor_template_csv() -> Response:
+    return Response(
+        content=build_home_decor_template_csv(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="home-decor-sku-template.csv"'},
+    )
+
+
+@app.post("/api/homedecor/import")
+async def api_homedecor_import(request: Request) -> dict[str, Any]:
+    try:
+        filename, file_bytes, _ = await extract_uploaded_file(request)
+        if not file_bytes:
+            raise ValueError("未接收到上传文件内容。")
+        rows = parse_home_decor_upload(filename, file_bytes)
+        matrix = audit_sku_matrix(rows)
+        return {"ok": True, "filename": filename, **matrix}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/homedecor/matrix")
+async def api_homedecor_matrix(body: HomeDecorMatrixBody) -> dict[str, Any]:
+    try:
+        if body.mode == "expand":
+            matrix = generate_variant_matrix(body.model_dump())
+        else:
+            matrix = audit_sku_matrix(body.rows)
+        compliance = scan_home_decor_compliance({
+            "selling_points": body.selling_points,
+            "title": body.raw_title,
+            "bullets": body.raw_bullets,
+            "backend_keywords": body.raw_keywords,
+        })
+        return {"ok": True, **matrix, "compliance": compliance}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/homedecor/polish")
+async def api_homedecor_polish(body: HomeDecorPolishBody) -> dict[str, Any]:
+    try:
+        return await polish_home_decor_listing(body.model_dump(), router_client)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/homedecor/images/pack")
+async def api_homedecor_images_pack(body: HomeDecorImagePackBody) -> dict[str, Any]:
+    try:
+        zip_bytes, summary = inspect_and_pack_images(body.images)
+        packs_dir = DATA_DIR / "packs"
+        packs_dir.mkdir(parents=True, exist_ok=True)
+        # Keep only the 6 most recent ZIP packs on disk
+        existing = sorted(packs_dir.glob("*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for old in existing[5:]:
+            old.unlink(missing_ok=True)
+        zip_path = packs_dir / f"{summary['pack_id']}.zip"
+        zip_path.write_bytes(zip_bytes)
+        return {"ok": True, "download_url": f"api/homedecor/images/{summary['pack_id']}.zip", **summary}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/homedecor/images/{pack_id}.zip")
+async def api_homedecor_images_download(pack_id: str) -> Response:
+    if not re.fullmatch(r"imgpack-\d{8}-\d{6}-[a-f0-9]+", pack_id):
+        raise HTTPException(status_code=400, detail="Invalid pack id")
+    zip_path = DATA_DIR / "packs" / f"{pack_id}.zip"
+    if not zip_path.exists():
+        raise HTTPException(status_code=404, detail="Image pack expired or not found")
+    return Response(
+        content=zip_path.read_bytes(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{pack_id}.zip"'},
+    )
+
+
+@app.post("/api/homedecor/export/amazon.csv")
+async def api_homedecor_export_amazon(body: HomeDecorExportBody) -> Response:
+    csv_bytes = export_amazon_flat_file_csv(body.model_dump())
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="amazon-homedecor-flatfile.csv"'},
+    )
+
+
+@app.post("/api/homedecor/export/shopify.csv")
+async def api_homedecor_export_shopify(body: HomeDecorExportBody) -> Response:
+    csv_bytes = export_shopify_variants_csv(body.model_dump())
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="shopify-homedecor-variants.csv"'},
     )

@@ -17,6 +17,13 @@ const state = {
   lastBatchResult: null,
   csPresets: [],
   csBusy: false,
+  hdPresets: [],
+  hdActivePresetId: "",
+  hdRows: [],
+  hdMatrixResult: null,
+  hdPolishResult: null,
+  hdImages: [],
+  hdBusy: false,
 };
 
 const STAGE_LABELS = {
@@ -98,15 +105,26 @@ async function apiJson(url, opts = {}) {
 }
 
 /* ---------------- Navigation ---------------- */
+function switchSettingsTab(target) {
+  document.querySelectorAll("[data-settings-tab]").forEach((b) => b.classList.toggle("active", b.dataset.settingsTab === target));
+  document.getElementById("settings-skills").classList.toggle("hidden", target !== "skills");
+  document.getElementById("settings-batch").classList.toggle("hidden", target !== "batch");
+  document.getElementById("settings-routing").classList.toggle("hidden", target !== "routing");
+  if (target === "batch" && state.batchRows.length === 0 && !state.batchB64 && !state.lastBatchResult) {
+    loadBatchDemo();
+  }
+}
+
 function switchView(view) {
-  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
-  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
-  if (view === "economics") runEconomicsCalc();
-  if (view === "batch" && state.batchRows.length === 0 && !state.batchB64 && !state.lastBatchResult) loadBatchDemo();
-  if (view === "cs" && state.csPresets.length === 0) loadCsPresets();
-  if (view === "settings") {
+  const actualView = view === "batch" ? "settings" : view;
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === actualView));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${actualView}`));
+  if (actualView === "economics") runEconomicsCalc();
+  if (actualView === "cs" && state.csPresets.length === 0) loadCsPresets();
+  if (actualView === "settings") {
     loadSkills();
     loadRouting();
+    if (view === "batch") switchSettingsTab("batch");
   }
 }
 
@@ -115,12 +133,21 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
 });
 
 document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const target = btn.dataset.settingsTab;
-    document.querySelectorAll("[data-settings-tab]").forEach((b) => b.classList.toggle("active", b.dataset.settingsTab === target));
-    document.getElementById("settings-skills").classList.toggle("hidden", target !== "skills");
-    document.getElementById("settings-routing").classList.toggle("hidden", target !== "routing");
+  btn.addEventListener("click", () => switchSettingsTab(btn.dataset.settingsTab));
+});
+
+function switchHdTab(tab) {
+  document.querySelectorAll("[data-hd-tab]").forEach((b) => b.classList.toggle("active", b.dataset.hdTab === tab));
+  ["matrix", "copy", "images"].forEach((t) => {
+    document.getElementById(`hdtab-${t}`).classList.toggle("active", t === tab);
   });
+  if (tab === "images" && state.hdImages.length === 0) {
+    generateDemoHomeDecorImages();
+  }
+}
+
+document.querySelectorAll("[data-hd-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => switchHdTab(btn.dataset.hdTab));
 });
 
 function switchTab(tab) {
@@ -1308,7 +1335,522 @@ function updateGatewayBadge(gw) {
   }
 }
 
+/* ---------------- Module 0 (Flagship): Home-Decor Multi-Variant Assistant ---------------- */
+function renderHdPresets() {
+  const row = document.getElementById("hdPresetRow");
+  row.innerHTML = state.hdPresets
+    .map((p) => {
+      const title = p.label.split("·")[0].trim();
+      const sub = p.label.includes("·") ? p.label.split("·")[1].trim() : p.platform;
+      return `
+        <button type="button" class="preset-item ${p.id === state.hdActivePresetId ? "active" : ""}" data-hd-id="${esc(p.id)}">
+          <span class="preset-code">${esc(p.market)}</span>
+          <div style="min-width:0;">
+            <div class="preset-name">${esc(title)}</div>
+            <div class="preset-sub">${esc(sub)} · ${esc(p.platform)}</div>
+          </div>
+        </button>`;
+    })
+    .join("");
+  row.querySelectorAll("[data-hd-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const found = state.hdPresets.find((x) => x.id === btn.dataset.hdId);
+      if (found) applyHdPreset(found);
+    });
+  });
+}
+
+function applyHdPreset(p) {
+  state.hdActivePresetId = p.id;
+  state.hdRows = JSON.parse(JSON.stringify(p.rows || []));
+  state.hdPolishResult = null;
+  document.getElementById("hdMarketSelect").value = p.market || "US";
+  document.getElementById("hdProductTitle").textContent = `${p.product_name}（父体 ${p.parent_sku}）`;
+  document.getElementById("hdProductMeta").textContent = `${p.market} · ${p.platform} · 已加载 ${(p.rows || []).length} 行（含父体与子变体，支持在线修改参数实时重算）`;
+  document.getElementById("hdRawSellingPoints").value = p.raw_selling_points || "";
+  document.getElementById("hdRawTitle").value = p.raw_title || "";
+  document.getElementById("hdRawBullets").value = (p.raw_bullets || []).join("\n");
+  document.getElementById("hdRawKeywords").value = p.raw_keywords || "";
+  document.getElementById("hdPolishOutput").innerHTML = "";
+  renderHdPresets();
+  runHdAudit();
+  if (state.hdImages.length > 0) renderHdImages();
+}
+
+async function loadHdPresets() {
+  const res = await apiJson("api/homedecor/presets");
+  state.hdPresets = res.presets || [];
+  if (state.hdPresets[0]) applyHdPreset(state.hdPresets[0]);
+}
+
+function getHdCopyPayload() {
+  return {
+    market: document.getElementById("hdMarketSelect").value,
+    product_name: document.getElementById("hdProductTitle").textContent.trim(),
+    selling_points: document.getElementById("hdRawSellingPoints").value.trim(),
+    raw_title: document.getElementById("hdRawTitle").value.trim(),
+    raw_bullets: document.getElementById("hdRawBullets").value.split("\n").map((s) => s.trim()).filter(Boolean),
+    raw_keywords: document.getElementById("hdRawKeywords").value.trim(),
+  };
+}
+
+async function runHdAudit() {
+  const copy = getHdCopyPayload();
+  const data = await apiJson("api/homedecor/matrix", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mode: "audit",
+      rows: state.hdRows,
+      ...copy,
+    }),
+  });
+  state.hdMatrixResult = data;
+  renderHdMatrix(data);
+  renderHdCompliance(data.compliance);
+  if (state.hdImages.length > 0) renderHdImages();
+}
+
+function renderHdMatrix(data) {
+  const sum = data.summary || {};
+  const rows = data.rows || [];
+  const compHits = (data.compliance && data.compliance.hits) || [];
+  const hasFixable = rows.some((r) => r.suggested_kg);
+  document.getElementById("hdQuickFixUnitsBtn").classList.toggle("hidden", !hasFixable);
+
+  document.getElementById("hdSummaryStrip").innerHTML = `
+    <div class="metric-cell"><div class="metric-k">父/子 SKU 矩阵</div><div class="metric-v">${sum.parent_count || 0} 父 / ${sum.child_count || 0} 子</div></div>
+    <div class="metric-cell"><div class="metric-k">尺寸/重量异常</div><div class="metric-v" style="color:${sum.anomaly_count ? "var(--danger)" : "var(--teal)"};">${sum.anomaly_count || 0} 行</div></div>
+    <div class="metric-cell"><div class="metric-k">FBA Oversize 预警</div><div class="metric-v" style="color:${sum.oversize_count ? "var(--amber)" : "var(--teal)"};">${sum.oversize_count || 0} 行</div></div>
+    <div class="metric-cell"><div class="metric-k">侵权/违禁词命中</div><div class="metric-v" style="color:${compHits.length ? "var(--danger)" : "var(--teal)"};">${compHits.length} 处</div></div>
+  `;
+
+  document.getElementById("hdMatrixTbody").innerHTML = rows
+    .map((r, idx) => {
+      const isParent = r.parent_child === "Parent";
+      const dimMetric = r.l_cm ? `${r.l_cm}×${r.w_cm}×${r.h_cm || "?"} cm` : "—";
+      const dimImp = r.l_in ? `${r.l_in}×${r.w_in}×${r.h_in || "?"} in` : "—";
+      const wtImp = r.weight_lb ? `${r.weight_lb} lb${r.dim_kg ? ` · 抛 ${r.dim_kg}kg` : ""}` : "";
+      const warnBadges = (r.warnings || [])
+        .map((w) => `<span class="pill-tag ${w.includes("Oversize") || w.includes("轻抛") ? "warn" : "bad"}">${esc(w)}</span>`)
+        .join("");
+
+      return `
+        <tr>
+          <td>
+            <strong>${esc(r.sku)}</strong>
+            <div><span class="pill-tag ${isParent ? "ok" : ""}" style="${isParent ? "" : "background:#F3F4F6;color:#374151;"}">${esc(r.parent_child)}</span></div>
+          </td>
+          <td>${isParent ? `<span class="muted">${esc(r.notes || "父体")}</span>` : `<div>${esc(r.color)}</div><div class="muted">${esc(r.size)}</div>`}</td>
+          <td>${isParent ? "—" : `<input class="hd-inline-input" data-hd-field="pkg_dims" data-hd-idx="${idx}" value="${esc(r.pkg_dims || "")}"><div class="hd-subval">${esc(dimImp)}</div>`}</td>
+          <td>${isParent ? "—" : `<input class="hd-inline-input" style="min-width:86px;" data-hd-field="weight" data-hd-idx="${idx}" value="${esc(r.weight || "")}"><div class="hd-subval">${esc(wtImp)}</div>`}</td>
+          <td>${isParent ? `<span class="muted">父体</span>` : `<span class="pill-tag ${r.is_oversize ? "warn" : "ok"}">${esc(r.fba_tier)}</span>`}</td>
+          <td><div class="hd-warn-list">${warnBadges || (isParent ? `<span class="muted">—</span>` : `<span class="pill-tag ok">✓ 参数合规</span>`)}</div></td>
+        </tr>`;
+    })
+    .join("");
+
+  document.querySelectorAll("[data-hd-field]").forEach((inp) => {
+    inp.addEventListener("change", () => {
+      const i = Number(inp.dataset.hdIdx);
+      const f = inp.dataset.hdField;
+      if (state.hdRows[i]) {
+        state.hdRows[i][f] = inp.value.trim();
+        runHdAudit();
+      }
+    });
+  });
+}
+
+function renderHdCompliance(comp) {
+  const box = document.getElementById("hdCompliancePanel");
+  if (!comp) return;
+  const hits = comp.hits || [];
+  const kw = comp.kw_audit || {};
+  if (hits.length === 0 && !kw.over_limit && !kw.has_punctuation) {
+    box.innerHTML = `<div class="verdict-banner GO" style="padding:12px 14px;"><strong>✓ 当前文案已通过家居软装 IP / EPA / FTC 违禁词扫描，后台词 ${kw.byte_len || 0}/250 字节规范。</strong></div>`;
+    return;
+  }
+
+  const byCat = {};
+  for (const h of hits) {
+    if (!byCat[h.category]) byCat[h.category] = { label: h.category_label, items: [] };
+    byCat[h.category].items.push(h);
+  }
+  const catCards = Object.values(byCat)
+    .map(
+      (g) => `
+      <div class="hd-cat-card">
+        <div class="hd-cat-title"><span>${esc(g.label)}</span><span class="pill-tag bad">${g.items.length} 项</span></div>
+        ${g.items
+          .map(
+            (h) => `
+          <div class="hd-hit-row">
+            <span class="muted">[${esc(h.field)}]</span> 命中 <span class="hl-bad">${esc(h.term)}</span> → <span class="hd-sug">建议：${esc(h.suggestion)}</span>
+          </div>`
+          )
+          .join("")}
+      </div>`
+    )
+    .join("");
+
+  const kwWarn = kw.over_limit || kw.has_punctuation
+    ? `<div style="margin-top:8px;font-size:12px;">后台 Search Terms：当前 <strong>${kw.byte_len} 字节</strong>${kw.has_punctuation ? " · 含逗号浪费字节" : ""} → 一键清洗建议：<code>${esc(kw.cleaned)}</code></div>`
+    : "";
+
+  box.innerHTML = `
+    <div class="verdict-banner CAUTION" style="padding:12px 14px;margin-bottom:10px;">
+      <strong>⚠ 拦截到 ${hits.length} 处家居软装侵权/法规雷区（点击左侧「2. AI 翻译润色 + 自动消雷」可一键改写通过）</strong>
+      ${kwWarn}
+    </div>
+    <div class="hd-cat-grid">${catCards}</div>
+  `;
+}
+
+document.getElementById("hdQuickFixUnitsBtn").addEventListener("click", () => {
+  const audited = (state.hdMatrixResult && state.hdMatrixResult.rows) || [];
+  audited.forEach((r, idx) => {
+    if (r.suggested_kg && state.hdRows[idx]) {
+      state.hdRows[idx].weight = `${r.suggested_kg} kg`;
+    }
+  });
+  runHdAudit();
+  document.getElementById("hdStatusLabel").textContent = "已自动规范单位与异常小数点，尺寸重量已同步重算。";
+});
+
+document.getElementById("hdAuditBtn").addEventListener("click", async () => {
+  await runHdAudit();
+  document.getElementById("hdStatusLabel").textContent = "参数与词库排雷校验已刷新。";
+});
+
+document.getElementById("hdPolishBtn").addEventListener("click", async () => {
+  if (state.hdBusy) return;
+  state.hdBusy = true;
+  const btn = document.getElementById("hdPolishBtn");
+  const st = document.getElementById("hdStatusLabel");
+  btn.disabled = true;
+  btn.textContent = "AI 翻译润色排雷中...";
+  st.textContent = "正在调用 Magpie 网关做本土化润色与自动消雷...";
+
+  try {
+    const copy = getHdCopyPayload();
+    const res = await apiJson("api/homedecor/polish", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(copy),
+    });
+    state.hdPolishResult = res;
+    switchHdTab("copy");
+    const p = res.polished || {};
+    const afterOk = res.after_scan && res.after_scan.passed;
+    const beforeHits = (res.before_scan && res.before_scan.hits) || [];
+
+    const bHtml = (p.bullets || [])
+      .map((b, i) => `<li><div>${esc(b)}</div>${p.bullets_zh && p.bullets_zh[i] ? `<div class="sf-bzh">中文对照：${esc(p.bullets_zh[i])}</div>` : ""}</li>`)
+      .join("");
+    const notesHtml = (p.replaced_notes || []).map((n) => `<li>${esc(n)}</li>`).join("");
+
+    document.getElementById("hdPolishOutput").innerHTML = `
+      <div class="verdict-banner ${afterOk ? "GO" : "CAUTION"}" style="margin-top:14px;padding:12px 14px;">
+        <div class="verdict-title">${afterOk ? "✓ 已清除全部侵权/违禁词，润色后复检 100% 通过" : "⚠ 部分词条仍需人工复核"}</div>
+        <div class="verdict-sub">排雷清零 ${beforeHits.length} 处风险${res.repaired ? "（经强模型二次复检修复）" : ""} · 本次成本 ¥${Number(res.total_cost_rmb || 0).toFixed(4)}</div>
+      </div>
+
+      <div class="diff-strip" style="margin-top:12px;">
+        <div class="diff-col">
+          <div class="diff-label bad">原始标题初稿（含 ${beforeHits.length} 处隐患）</div>
+          <div>${esc(copy.raw_title || copy.selling_points)}</div>
+        </div>
+        <div class="diff-col">
+          <div class="diff-label good">合规润色后标题（可直接上架）</div>
+          <div style="font-weight:700;">${esc(p.title)}</div>
+          <div class="muted" style="margin-top:4px;">中文对照：${esc(p.title_zh)}</div>
+        </div>
+      </div>
+
+      <div class="panel-box" style="margin-top:12px;">
+        <ol class="sf-bullets">${bHtml}</ol>
+        <div class="kw-row" style="margin-bottom:8px;">
+          <span class="muted" style="font-weight:600;">清洗后 Search Terms：</span>
+          <span class="kw-meter ok">${utf8Bytes(p.backend_keywords)} / 250 B</span>
+          <code>${esc(p.backend_keywords)}</code>
+        </div>
+        ${notesHtml ? `<div class="muted" style="font-weight:600;">关键排雷替换记录：</div><ul class="insight-bullets">${notesHtml}</ul>` : ""}
+      </div>
+    `;
+    st.textContent = `✓ 文案润色与排雷完成（¥${Number(res.total_cost_rmb || 0).toFixed(4)}），可直接导出平台建档表。`;
+  } catch (err) {
+    st.textContent = `润色失败：${err.message}`;
+  } finally {
+    state.hdBusy = false;
+    btn.disabled = false;
+    btn.textContent = "2. AI 翻译润色 + 自动消雷";
+  }
+});
+
+document.getElementById("hdToggleGenBtn").addEventListener("click", () => {
+  document.getElementById("hdVariantGenBox").classList.toggle("hidden");
+});
+
+document.getElementById("hdGenExpandBtn").addEventListener("click", async () => {
+  const copy = getHdCopyPayload();
+  const data = await apiJson("api/homedecor/matrix", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mode: "expand",
+      parent_sku: document.getElementById("hdGenParent").value.trim(),
+      colors: document.getElementById("hdGenColors").value.trim(),
+      sizes: document.getElementById("hdGenSizes").value.trim(),
+      pkg_dims: document.getElementById("hdGenDims").value.trim(),
+      weight: document.getElementById("hdGenWeight").value.trim(),
+      ...copy,
+    }),
+  });
+  state.hdRows = data.rows || [];
+  state.hdMatrixResult = data;
+  renderHdMatrix(data);
+  document.getElementById("hdStatusLabel").textContent = `已自动展开 ${state.hdRows.length} 行父子变体！`;
+});
+
+document.getElementById("hdFileInput").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer();
+    const data = await apiJson("api/homedecor/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: file.name, content_b64: arrayBufferToBase64(buf) }),
+    });
+    state.hdRows = data.rows || [];
+    await runHdAudit();
+    document.getElementById("hdProductMeta").textContent = `已导入工厂表：${file.name}（共 ${state.hdRows.length} 行）`;
+  } catch (err) {
+    document.getElementById("hdStatusLabel").textContent = `导入失败：${err.message}`;
+  } finally {
+    e.target.value = "";
+  }
+});
+
+async function exportHdCsv(endpoint, filename) {
+  const copy = getHdCopyPayload();
+  const resp = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      rows: state.hdRows,
+      polished: state.hdPolishResult ? state.hdPolishResult.polished : null,
+      raw_title: copy.raw_title,
+      raw_bullets: copy.raw_bullets,
+      raw_keywords: copy.raw_keywords,
+    }),
+  });
+  const blob = await resp.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+document.getElementById("hdExportAmzBtn").addEventListener("click", () => exportHdCsv("api/homedecor/export/amazon.csv", "amazon-homedecor-flatfile.csv"));
+document.getElementById("hdExportShopBtn").addEventListener("click", () => exportHdCsv("api/homedecor/export/shopify.csv", "shopify-homedecor-variants.csv"));
+
+/* ---------------- HD Tab 3: Image QA & SKU-Renamed ZIP Packager ---------------- */
+async function analyzeImageDataUrl(dataUrl, origName, defaultSku, slot) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const cv = document.createElement("canvas");
+      cv.width = 64;
+      cv.height = 64;
+      const ctx = cv.getContext("2d");
+      ctx.drawImage(img, 0, 0, 64, 64);
+      const pts = [[2, 2], [60, 2], [2, 60], [60, 60]];
+      let totalLuma = 0;
+      for (const [px, py] of pts) {
+        const d = ctx.getImageData(px, py, 1, 1).data;
+        totalLuma += 0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2];
+      }
+      const avgLuma = Math.round(totalLuma / pts.length);
+      resolve({
+        filename: origName,
+        sku: defaultSku,
+        slot,
+        dataUrl,
+        content_b64: dataUrl,
+        width: w,
+        height: h,
+        corner_luma: avgLuma,
+        white_bg_ok: avgLuma >= 245,
+      });
+    };
+    img.src = dataUrl;
+  });
+}
+
+function renderHdImages() {
+  const grid = document.getElementById("hdImgGrid");
+  const packBtn = document.getElementById("hdPackImgsBtn");
+  document.getElementById("hdDownloadZipBtn").classList.add("hidden");
+  document.getElementById("hdImgPackSummary").classList.add("hidden");
+
+  if (state.hdImages.length === 0) {
+    packBtn.classList.add("hidden");
+    return;
+  }
+  packBtn.classList.remove("hidden");
+
+  const skuOpts = Array.from(new Set(state.hdRows.map((r) => r.sku).filter(Boolean)));
+  const slotOpts = ["MAIN", "PT01", "PT02", "PT03", "PT04", "SWATCH"];
+
+  grid.innerHTML = state.hdImages
+    .map((im, idx) => {
+      const zoomOk = Math.min(im.width, im.height) >= 1000;
+      const isMain = im.slot === "MAIN";
+      const ratioOk = !isMain || Math.abs(im.width - im.height) <= Math.max(im.width, im.height) * 0.08;
+      const bgOk = !isMain || im.white_bg_ok;
+      const ext = im.dataUrl.startsWith("data:image/jpeg") ? "jpg" : "png";
+      const targetPath = `${im.sku}/${im.sku}.${im.slot}.${ext}`;
+
+      return `
+        <div class="img-qa-card">
+          <div class="img-qa-thumb"><img src="${im.dataUrl}" alt="${esc(im.filename)}"></div>
+          <div class="img-qa-body">
+            <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(im.filename)}</div>
+            <div class="img-qa-badges">
+              <span class="pill-tag ${zoomOk ? "ok" : "bad"}">${im.width}×${im.height} ${zoomOk ? "✓ 满足放大镜" : "✕ 低于1000px"}</span>
+              ${isMain ? `<span class="pill-tag ${bgOk ? "ok" : "warn"}">${bgOk ? "✓ 纯白底" : `⚠ 灰底(${im.corner_luma}/255)`}</span>` : ""}
+              ${!ratioOk ? `<span class="pill-tag warn">⚠ 非1:1比例</span>` : ""}
+            </div>
+            <div class="img-qa-selects">
+              <select data-img-sku="${idx}">${skuOpts.map((s) => `<option value="${esc(s)}" ${s === im.sku ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+              <select data-img-slot="${idx}">${slotOpts.map((sl) => `<option value="${sl}" ${sl === im.slot ? "selected" : ""}>${sl}</option>`).join("")}</select>
+            </div>
+            <div class="img-qa-target" title="${esc(targetPath)}">→ ${esc(targetPath)}</div>
+          </div>
+        </div>`;
+    })
+    .join("");
+
+  grid.querySelectorAll("[data-img-sku]").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      state.hdImages[Number(sel.dataset.imgSku)].sku = sel.value;
+      renderHdImages();
+    });
+  });
+  grid.querySelectorAll("[data-img-slot]").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      state.hdImages[Number(sel.dataset.imgSlot)].slot = sel.value;
+      renderHdImages();
+    });
+  });
+}
+
+document.getElementById("hdImgInput").addEventListener("change", async (e) => {
+  const files = Array.from(e.target.files || []).slice(0, 20);
+  if (!files.length) return;
+  const childSku = (state.hdRows.find((r) => r.parent_child === "Child") || state.hdRows[0] || {}).sku || "HD-SKU-01";
+  const slots = ["MAIN", "PT01", "PT02", "PT03", "SWATCH"];
+  const results = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const dataUrl = await new Promise((res) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.readAsDataURL(f);
+    });
+    results.push(await analyzeImageDataUrl(dataUrl, f.name, childSku, slots[i] || `PT0${i}`));
+  }
+  state.hdImages = results;
+  renderHdImages();
+  e.target.value = "";
+});
+
+async function generateDemoHomeDecorImages() {
+  const children = state.hdRows.filter((r) => r.parent_child === "Child");
+  const sku1 = (children[0] || state.hdRows[0] || {}).sku || "HD-CURT-01-BEI-52X63";
+  const sku2 = (children[1] || children[0] || {}).sku || "HD-CURT-01-BEI-52X84";
+
+  function makeCanvasUrl(w, h, bg, label, sub, accent) {
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = accent;
+    ctx.fillRect(Math.round(w * 0.2), Math.round(h * 0.16), Math.round(w * 0.6), Math.round(h * 0.56));
+    ctx.fillStyle = "#0F2942";
+    ctx.font = `bold ${Math.round(w * 0.05)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText(label, w / 2, Math.round(h * 0.82));
+    ctx.fillStyle = "#64748B";
+    ctx.font = `${Math.round(w * 0.032)}px monospace`;
+    ctx.fillText(sub, w / 2, Math.round(h * 0.9));
+    return cv.toDataURL("image/png");
+  }
+
+  const samples = [
+    { url: makeCanvasUrl(1200, 1200, "#FFFFFF", "Linen Blackout Main", "1200x1200 White BG", "#D6CEC2"), fn: "微信图片_20261210_白底主图.png", sku: sku1, slot: "MAIN" },
+    { url: makeCanvasUrl(1200, 1200, "#D8DDE3", "Grey Background Main", "RGB 218 Non-White", "#8DA290"), fn: "IMG_0821_灰底问题图.png", sku: sku2, slot: "MAIN" },
+    { url: makeCanvasUrl(650, 650, "#F8FAFC", "Low Res Detail", "650x650 Fails 1000px", "#C2B9AC"), fn: "手机直拍小图_详情.png", sku: sku1, slot: "PT01" },
+    { url: makeCanvasUrl(1200, 1200, "#F5F2EB", "Dimension Spec Diagram", "52x84 in / Fabric Weave", "#4B5563"), fn: "工厂提供_尺寸图.png", sku: sku1, slot: "PT02" },
+  ];
+  state.hdImages = await Promise.all(samples.map((s) => analyzeImageDataUrl(s.url, s.fn, s.sku, s.slot)));
+  renderHdImages();
+}
+
+document.getElementById("hdGenDemoImgsBtn").addEventListener("click", generateDemoHomeDecorImages);
+
+document.getElementById("hdPackImgsBtn").addEventListener("click", async () => {
+  if (!state.hdImages.length) return;
+  const btn = document.getElementById("hdPackImgsBtn");
+  btn.disabled = true;
+  btn.textContent = "正在体检重命名打包...";
+  try {
+    const res = await apiJson("api/homedecor/images/pack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        images: state.hdImages.map((im) => ({
+          filename: im.filename,
+          sku: im.sku,
+          slot: im.slot,
+          content_b64: im.content_b64,
+          white_bg_ok: im.white_bg_ok,
+          corner_luma: im.corner_luma,
+        })),
+      }),
+    });
+    const sum = document.getElementById("hdImgPackSummary");
+    sum.classList.remove("hidden");
+    sum.innerHTML = `
+      <div class="metric-cell"><div class="metric-k">已打包图片</div><div class="metric-v">${res.total} 张</div></div>
+      <div class="metric-cell"><div class="metric-k">合规通过</div><div class="metric-v" style="color:var(--teal);">${res.passed} 张</div></div>
+      <div class="metric-cell"><div class="metric-k">异常拦截/提醒</div><div class="metric-v" style="color:${res.issues_count ? "var(--danger)" : "var(--teal)"};">${res.issues_count} 张</div></div>
+      <div class="metric-cell"><div class="metric-k">规范结构</div><div class="metric-v">SKU/SKU.MAIN + CSV</div></div>
+    `;
+    const dl = document.getElementById("hdDownloadZipBtn");
+    dl.href = res.download_url;
+    dl.classList.remove("hidden");
+    document.getElementById("hdImgStatusInfo").textContent = `✓ 已完成规范重命名打包（内含 image_audit_report.csv），点击右侧即可下载 .zip`;
+  } catch (err) {
+    document.getElementById("hdImgStatusInfo").textContent = `打包失败：${err.message}`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "📦 校验重命名并打包 .zip";
+  }
+});
+
 async function init() {
+  await loadHdPresets();
   await loadPresets();
   try {
     const r = await apiJson("api/routing");
@@ -1323,8 +1865,12 @@ async function init() {
   }
   const params = new URLSearchParams(location.search);
   const qView = params.get("view");
-  if (qView && ["workspace", "economics", "batch", "cs", "settings"].includes(qView)) {
+  if (qView && ["homedecor", "workspace", "economics", "batch", "cs", "settings"].includes(qView)) {
     switchView(qView);
+  }
+  const qHdTab = params.get("hdtab");
+  if (qHdTab && ["matrix", "copy", "images"].includes(qHdTab)) {
+    switchHdTab(qHdTab);
   }
   const qTab = params.get("tab");
   if (qTab && ["insight", "listing", "social", "logs"].includes(qTab)) {

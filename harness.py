@@ -44,6 +44,11 @@ ALLOWED_SKILLS = {
         "stage": "客服与 B2B 询盘 Agent",
         "description": "防止触发亚马逊买家消息封号红线（诱导删改差评、留五星好评、引导站外联系）。",
     },
+    "home-decor-compliance.md": {
+        "title": "家居软装侵权与材质合规词库",
+        "stage": "家居软装 SKU 建档助手",
+        "description": "涵盖 Velcro/IKEA 等商标侵权、EPA 杀菌宣称、FTC 竹纤维规则及替换建议，热更新生效。",
+    },
 }
 
 DEFAULT_ROUTING = {

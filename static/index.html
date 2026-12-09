@@ -3,22 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>跨境出海全链路工作台 · Agent Harness</title>
-  <link rel="stylesheet" href="static/styles.css?v=4">
+  <title>家居软装多变体 SKU 建档与合规排雷助手 · 跨境全链路工作台</title>
+  <link rel="stylesheet" href="static/styles.css?v=5">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark">CB</div>
+      <div class="brand-mark">HD</div>
       <span class="brand-title">跨境出海工作台</span>
     </div>
 
     <nav class="main-nav" aria-label="主功能区">
-      <button class="nav-btn active" data-view="workspace">单品选品与上架</button>
-      <button class="nav-btn" data-view="economics">利润与 ACoS 核算</button>
-      <button class="nav-btn" data-view="batch">批量 SKU 巡检</button>
+      <button class="nav-btn active" data-view="homedecor">家居软装 SKU 建档</button>
+      <button class="nav-btn" data-view="workspace">单品选品与评论</button>
+      <button class="nav-btn" data-view="economics">利润与 ACoS</button>
       <button class="nav-btn" data-view="cs">客服与 B2B 询盘</button>
-      <button class="nav-btn" data-view="settings">规则与模型</button>
+      <button class="nav-btn" data-view="settings">规则与批量巡检</button>
     </nav>
 
     <div class="gateway-pill" id="gatewayStatus">
@@ -27,8 +27,139 @@
     </div>
   </header>
 
+  <!-- View 0 (Default Flagship): Home-Decor Multi-Variant SKU Archiving & Compliance Assistant -->
+  <main class="view active" id="view-homedecor">
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="side-section">
+          <div class="side-label">家居软装工厂样本（可直接测试）</div>
+          <div class="preset-list" id="hdPresetRow"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:2px;">
+            <label class="link-btn" style="cursor:pointer;">
+              + 上传工厂表 (.csv/.xlsx)
+              <input id="hdFileInput" type="file" accept=".csv,.xlsx" class="hidden">
+            </label>
+            <a class="link-btn subtle" href="api/homedecor/template.csv" download>⬇ 模板</a>
+          </div>
+          <button type="button" class="link-btn subtle" id="hdToggleGenBtn">⊞ 变体矩阵快速生成器</button>
+        </div>
+
+        <div id="hdVariantGenBox" class="hidden panel-box" style="padding:10px 12px;">
+          <div class="form-stack" style="gap:7px;">
+            <label class="field"><span>父体 SKU</span><input id="hdGenParent" value="HD-CURT-99"></label>
+            <label class="field"><span>颜色变体（逗号分隔）</span><input id="hdGenColors" value="亚麻米白, 鼠尾草绿, 炭黑灰"></label>
+            <label class="field"><span>尺寸变体（逗号分隔）</span><input id="hdGenSizes" value="52×63 in, 52×84 in"></label>
+            <div class="field-row">
+              <label class="field"><span>包装 (cm)</span><input id="hdGenDims" value="36*28*7 cm"></label>
+              <label class="field"><span>重量</span><input id="hdGenWeight" value="1.35 kg"></label>
+            </div>
+            <button type="button" class="btn ghost small" id="hdGenExpandBtn">一键展开父子变体表</button>
+          </div>
+        </div>
+
+        <div class="side-section">
+          <label class="field">
+            <span>目标站点</span>
+            <select id="hdMarketSelect">
+              <option value="US">US 美国站（换算 inch / lb · FBA 分段）</option>
+              <option value="DE">DE 德国站（含德语合规与本地化）</option>
+              <option value="UK">UK 英国站（英式家居表达）</option>
+              <option value="JP">JP 日本站（日元与日语敬语文案）</option>
+            </select>
+          </label>
+          <button type="button" class="btn ghost full" id="hdAuditBtn">1. 参数校验 &amp; 词库排雷</button>
+          <button type="button" class="btn primary full" id="hdPolishBtn">2. AI 翻译润色 + 自动消雷</button>
+          <div class="run-status-line" id="hdStatusLabel">已就绪 · 可先查看预设异常或点 AI 润色</div>
+        </div>
+
+        <div class="side-divider"></div>
+
+        <div class="side-section">
+          <div class="side-label">平台建档表一键导出</div>
+          <button type="button" class="btn ghost small full" id="hdExportAmzBtn">导出 Amazon 变体 Flat File (.csv)</button>
+          <button type="button" class="btn ghost small full" id="hdExportShopBtn">导出 Shopify 多变体表 (.csv)</button>
+        </div>
+      </aside>
+
+      <section class="canvas">
+        <div class="canvas-inner">
+          <div class="canvas-head">
+            <div class="canvas-title-wrap">
+              <h1 id="hdProductTitle">家居软装多变体 SKU 批量建档与合规排雷助手</h1>
+              <div class="canvas-meta" id="hdProductMeta">把外贸运营/实习生第一周最耗时的「SKU 变体整理 + 尺寸换算核对 + 侵权违禁词排雷 + 商品图体检重命名」做成一站式流水线</div>
+            </div>
+            <div class="canvas-actions" id="hdTopActions">
+              <button type="button" class="btn teal small hidden" id="hdQuickFixUnitsBtn">⚡ 一键规范异常单位</button>
+            </div>
+          </div>
+
+          <div class="tab-bar">
+            <button class="tab-btn active" data-hd-tab="matrix">① SKU 变体与尺寸重量核对</button>
+            <button class="tab-btn" data-hd-tab="copy">② 侵权/违禁词排雷 &amp; 文案润色</button>
+            <button class="tab-btn" data-hd-tab="images">③ 商品图批量体检 &amp; SKU 重命名打包 (.zip)</button>
+          </div>
+
+          <!-- HD Tab 1: Parent-Child SKU Matrix & Dimension/Weight/FBA Audit -->
+          <div class="tab-pane active" id="hdtab-matrix">
+            <div id="hdSummaryStrip" class="metric-strip"></div>
+            <div class="table-wrap panel-box" style="padding:0;">
+              <table class="data-table" id="hdMatrixTable">
+                <thead>
+                  <tr>
+                    <th>SKU 编码 / 层级</th>
+                    <th>颜色 / 尺寸变体</th>
+                    <th>包装尺寸 (cm → inch)</th>
+                    <th>单件重 (kg → lb / 抛重)</th>
+                    <th>Amazon FBA 分段</th>
+                    <th>异常核验结果</th>
+                  </tr>
+                </thead>
+                <tbody id="hdMatrixTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- HD Tab 2: Home-Decor Compliance Guard & Multi-Language Copy Polish -->
+          <div class="tab-pane" id="hdtab-copy">
+            <div id="hdCompliancePanel"></div>
+            <div class="editor-panel" style="margin-top:14px;">
+              <div style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:8px;">待翻译润色与排雷的原始工厂资料（可直接编辑再点左侧「2. AI 翻译润色 + 自动消雷」）</div>
+              <div class="form-stack">
+                <label class="field"><span>中文/杂乱原始卖点</span><textarea id="hdRawSellingPoints" rows="2"></textarea></label>
+                <label class="field"><span>待排雷标题初稿</span><textarea id="hdRawTitle" rows="2"></textarea></label>
+                <label class="field"><span>待排雷五点描述（每行一条）</span><textarea id="hdRawBullets" rows="4"></textarea></label>
+                <label class="field"><span>后台 Search Terms</span><input id="hdRawKeywords"></label>
+              </div>
+            </div>
+            <div id="hdPolishOutput"></div>
+          </div>
+
+          <!-- HD Tab 3: Image QA & SKU-Renamed ZIP Packager -->
+          <div class="tab-pane" id="hdtab-images">
+            <div class="batch-toolbar">
+              <div class="batch-source-info" id="hdImgStatusInfo">批量校验 ≥1000px 放大镜门槛、1:1 主图比例、RGB 纯白底，并按「SKU.MAIN / PT01」自动归类打包 ZIP</div>
+              <div class="batch-controls">
+                <label class="btn ghost small" style="cursor:pointer;">
+                  📂 上传本地商品图 (多选)
+                  <input id="hdImgInput" type="file" accept="image/*" multiple class="hidden">
+                </label>
+                <button type="button" class="btn ghost small" id="hdGenDemoImgsBtn">🧪 生成 4 张实测演示图</button>
+                <button type="button" class="btn primary small hidden" id="hdPackImgsBtn">📦 校验重命名并打包 .zip</button>
+                <a class="btn teal small hidden" id="hdDownloadZipBtn" download>⬇ 下载规范图片包 (.zip)</a>
+              </div>
+            </div>
+            <div id="hdImgPackSummary" class="metric-strip hidden" style="margin-bottom:14px;"></div>
+            <div id="hdImgGrid" class="img-qa-grid">
+              <div class="empty-state" style="grid-column:1 / -1;">拖入或点击上方「上传本地商品图」/「生成 4 张实测演示图」（内含低分辨率图与灰底主图对照样本），即刻体检与规范重命名。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
   <!-- View 1: Single SKU Insight, Localization & Compliance -->
-  <main class="view active" id="view-workspace">
+  <main class="view" id="view-workspace">
     <div class="shell">
       <aside class="sidebar">
         <div class="side-section">
@@ -238,60 +369,7 @@
     </div>
   </main>
 
-  <!-- View 3: Batch Multi-SKU Compliance Audit & Auto-Repair -->
-  <main class="view" id="view-batch">
-    <div class="subpage-wrap">
-      <div class="sub-head">
-        <div>
-          <h2>批量 SKU 上架合规巡检与 AI 自动修复</h2>
-          <p class="muted" style="margin:2px 0 0;">一次性扫描全店或选品表内多条 Listing 违禁词、标题字数、250 字节后台词及利润底线，支持一键导出整改表</p>
-        </div>
-        <div class="btn-row">
-          <a class="btn ghost small" href="api/batch/template.csv" download>⬇ 下载模板 CSV</a>
-          <button type="button" class="btn ghost small" id="loadBatchDemoBtn">加载 6 个演示 SKU</button>
-          <label class="btn ghost small" style="cursor:pointer;">
-            📄 上传 CSV / XLSX
-            <input id="batchFileInput" type="file" accept=".csv,.xlsx" class="hidden">
-          </label>
-        </div>
-      </div>
-
-      <div class="batch-toolbar">
-        <div class="batch-source-info" id="batchSourceInfo">当前未加载表格 · 可直接点击「加载 6 个演示 SKU」体验全店体检与自愈修复</div>
-        <div class="batch-controls">
-          <select id="batchModeSelect" style="width:auto;">
-            <option value="audit">⚡ 仅合规体检（0 成本秒出）</option>
-            <option value="repair" selected>🤖 体检 + AI 自动合规修复</option>
-          </select>
-          <button type="button" class="btn primary small" id="runBatchBtn">开始批量巡检</button>
-          <a class="btn teal small hidden" id="exportBatchCsvBtn" download>导出成品 CSV</a>
-        </div>
-      </div>
-
-      <div id="batchSummaryStrip" class="metric-strip hidden" style="margin-bottom:16px;"></div>
-
-      <div class="table-wrap panel-box" style="padding:0;">
-        <table class="data-table" id="batchTable">
-          <thead>
-            <tr>
-              <th>SKU / 品名</th>
-              <th>站点 / 渠道</th>
-              <th>初检结论</th>
-              <th>后台检索词 (<=250B)</th>
-              <th>参考利润 / 盈亏 ACoS</th>
-              <th>终检 / 修复动作</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody id="batchTbody">
-            <tr><td colspan="7" class="muted" style="text-align:center;padding:28px;">请加载演示 SKU 或上传 CSV/XLSX 商品表后点击「开始批量巡检」。</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </main>
-
-  <!-- View 4: Overseas CS / Review Recovery & B2B RFQ Email Agent -->
+  <!-- View 3: Overseas CS / Review Recovery & B2B RFQ Email Agent -->
   <main class="view" id="view-cs">
     <div class="subpage-wrap">
       <div class="sub-head">
@@ -360,11 +438,12 @@
     </div>
   </main>
 
-  <!-- View 5: Settings (SOP Rules + Magpie Model Routing & Telemetry) -->
+  <!-- View 4: Settings (SOP Rules + Magpie Model Routing + Cross-Store Batch SKU Compliance) -->
   <main class="view" id="view-settings">
     <div class="subpage-wrap">
       <div class="tab-bar" style="margin-bottom:20px;">
-        <button class="tab-btn active" data-settings-tab="skills">SOP 规则与合规词库</button>
+        <button class="tab-btn active" data-settings-tab="skills">SOP 规则与侵权词库</button>
+        <button class="tab-btn" data-settings-tab="batch">批量 SKU 表格巡检（跨品综合）</button>
         <button class="tab-btn" data-settings-tab="routing">Magpie 模型路由与成本明细</button>
       </div>
 
@@ -388,6 +467,56 @@
           <textarea id="skillEditor" class="code-editor" rows="22" spellcheck="false"></textarea>
           <div class="save-msg" id="skillSaveMsg"></div>
         </section>
+      </div>
+
+      <div id="settings-batch" class="hidden">
+        <div class="sub-head">
+          <div>
+            <h2>跨品类批量 SKU 上架合规巡检与 AI 自动修复</h2>
+            <p class="muted" style="margin:2px 0 0;">上传全店导出 CSV/XLSX 或加载演示表，并发扫描违禁词、标题字数与 250 字节后台词并支持导出成品表</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn ghost small" href="api/batch/template.csv" download>⬇ 下载模板 CSV</a>
+            <button type="button" class="btn ghost small" id="loadBatchDemoBtn">加载 6 个演示 SKU</button>
+            <label class="btn ghost small" style="cursor:pointer;">
+              📄 上传 CSV / XLSX
+              <input id="batchFileInput" type="file" accept=".csv,.xlsx" class="hidden">
+            </label>
+          </div>
+        </div>
+
+        <div class="batch-toolbar">
+          <div class="batch-source-info" id="batchSourceInfo">当前已就绪 · 可点击「开始批量巡检」扫描演示 SKU 或上传自有表格</div>
+          <div class="batch-controls">
+            <select id="batchModeSelect" style="width:auto;">
+              <option value="audit">⚡ 仅合规体检（0 成本秒出）</option>
+              <option value="repair" selected>🤖 体检 + AI 自动合规修复</option>
+            </select>
+            <button type="button" class="btn primary small" id="runBatchBtn">开始批量巡检</button>
+            <a class="btn teal small hidden" id="exportBatchCsvBtn" download>导出成品 CSV</a>
+          </div>
+        </div>
+
+        <div id="batchSummaryStrip" class="metric-strip hidden" style="margin-bottom:16px;"></div>
+
+        <div class="table-wrap panel-box" style="padding:0;">
+          <table class="data-table" id="batchTable">
+            <thead>
+              <tr>
+                <th>SKU / 品名</th>
+                <th>站点 / 渠道</th>
+                <th>初检结论</th>
+                <th>后台检索词 (&lt;=250B)</th>
+                <th>参考利润 / 盈亏 ACoS</th>
+                <th>终检 / 修复动作</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="batchTbody">
+              <tr><td colspan="7" class="muted" style="text-align:center;padding:28px;">请加载演示 SKU 或上传 CSV/XLSX 商品表后点击「开始批量巡检」。</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div id="settings-routing" class="routing-grid hidden">
@@ -489,7 +618,6 @@
     </form>
   </dialog>
 
-  <!-- Evidence Modal -->
   <dialog id="evidenceDialog" class="modal">
     <div class="modal-head">
       <strong id="evidenceTitle">原始买家评论证据</strong>
@@ -498,7 +626,6 @@
     <p id="evidenceBody" class="evidence-body"></p>
   </dialog>
 
-  <!-- Batch SKU Before/After Diff Modal -->
   <dialog id="batchDetailDialog" class="modal modal-lg">
     <div class="modal-head">
       <strong id="batchDetailTitle">SKU 合规详情与对比</strong>
@@ -507,6 +634,6 @@
     <div id="batchDetailBody"></div>
   </dialog>
 
-  <script src="static/app.js?v=4"></script>
+  <script src="static/app.js?v=5"></script>
 </body>
 </html>
