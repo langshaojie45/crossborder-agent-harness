@@ -8,6 +8,21 @@ PRESETS = [
         "market": "US",
         "platform": "Amazon US + TikTok Shop",
         "reference_url": "",
+        "economics": {
+            "market": "US",
+            "platform": "Amazon FBA",
+            "selling_price": 39.99,
+            "cost_cny": 46.0,
+            "packaging_cny": 4.0,
+            "weight_kg": 0.78,
+            "length_cm": 23.0,
+            "width_cm": 21.0,
+            "height_cm": 15.0,
+            "shipping_channel": "air_ddp",
+            "fba_fee": 6.45,
+            "return_rate_pct": 6.5,
+            "acos_pct": 16.0,
+        },
         "selling_points": (
             "304食品级不锈钢顶盘防黑下巴；4000mAh可拆卸电池续航约45天；"
             "无线水泵磁吸分离设计，3秒拆洗无死角；雷达感应出水+24dB超静音睡眠级水泵；"
@@ -33,6 +48,21 @@ PRESETS = [
         "market": "DE",
         "platform": "Amazon DE + Shopify 独立站",
         "reference_url": "",
+        "economics": {
+            "market": "DE",
+            "platform": "Amazon FBA",
+            "selling_price": 49.99,
+            "cost_cny": 74.0,
+            "packaging_cny": 4.5,
+            "weight_kg": 0.34,
+            "length_cm": 14.0,
+            "width_cm": 10.0,
+            "height_cm": 5.5,
+            "shipping_channel": "air_ddp",
+            "fba_fee": 4.85,
+            "return_rate_pct": 5.5,
+            "acos_pct": 15.0,
+        },
         "selling_points": (
             "Qi2 官方协议认证 15W 真快充（兼容 iPhone 15/16、Apple Watch 快充与 AirPods）；"
             "N52 强磁阵列单手吸附稳固；铝合金铰链可折叠至银行卡大小仅重 168g；"
@@ -58,6 +88,21 @@ PRESETS = [
         "market": "JP",
         "platform": "Amazon JP + 乐天市场",
         "reference_url": "",
+        "economics": {
+            "market": "JP",
+            "platform": "Amazon FBA",
+            "selling_price": 3280.0,
+            "cost_cny": 35.0,
+            "packaging_cny": 3.0,
+            "weight_kg": 0.22,
+            "length_cm": 13.0,
+            "width_cm": 9.5,
+            "height_cm": 8.0,
+            "shipping_channel": "air_ddp",
+            "fba_fee": 480.0,
+            "return_rate_pct": 4.0,
+            "acos_pct": 14.0,
+        },
         "selling_points": (
             "专为亚洲中小手型优化的 57° 自然握手倾角（手长 15.5–18.5cm 舒适贴合）；"
             "左右键 <30dB 静音微动，图书馆/深夜居家不扰人；蓝牙 5.2 + 2.4G 三设备一键切换；"

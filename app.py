@@ -13,6 +13,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from batch_engine import render_batch_export_csv, run_batch_stream
+from cs_agent import CS_PRESETS, CS_SCENARIOS, generate_cs_reply
+from economics import calculate_unit_economics
 from exporters import render_listing_csv, render_standalone_report_html
 from harness import (
     ALLOWED_SKILLS,
@@ -27,6 +30,14 @@ from harness import (
     run_pipeline_stream,
     save_routing,
     write_skill,
+)
+from importers import (
+    DEMO_BATCH_SKUS,
+    build_batch_template_csv,
+    extract_uploaded_file,
+    fetch_product_from_url,
+    parse_reviews_upload,
+    parse_sku_batch_upload,
 )
 from presets import get_presets
 
@@ -66,7 +77,53 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS batch_runs (
+                batch_id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                mode TEXT NOT NULL,
+                total INTEGER DEFAULT 0,
+                flagged_count INTEGER DEFAULT 0,
+                repaired_count INTEGER DEFAULT 0,
+                total_cost_rmb REAL DEFAULT 0.0,
+                payload_json TEXT NOT NULL
+            )
+            """
+        )
         conn.commit()
+
+
+def save_batch_record(batch_record: dict[str, Any]) -> None:
+    with _db_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO batch_runs (
+                batch_id, created_at, mode, total, flagged_count, repaired_count, total_cost_rmb, payload_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(batch_id) DO UPDATE SET
+                payload_json = excluded.payload_json
+            """,
+            (
+                batch_record["batch_id"],
+                batch_record["created_at"],
+                batch_record["mode"],
+                int(batch_record.get("total") or 0),
+                int(batch_record.get("flagged_count") or 0),
+                int(batch_record.get("repaired_count") or 0),
+                float(batch_record.get("total_cost_rmb") or 0.0),
+                json.dumps(batch_record, ensure_ascii=False),
+            ),
+        )
+        conn.commit()
+
+
+def load_batch_record(batch_id: str) -> dict[str, Any] | None:
+    with _db_conn() as conn:
+        row = conn.execute("SELECT payload_json FROM batch_runs WHERE batch_id = ?", (batch_id,)).fetchone()
+        if not row:
+            return None
+        return json.loads(row["payload_json"])
 
 
 init_db()
@@ -362,4 +419,137 @@ async def api_export_json(run_id: str) -> Response:
         content=body,
         media_type="application/json; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{run_id}-payload.json"'},
+    )
+
+
+class EconomicsCalcBody(BaseModel):
+    market: str = Field(default="US", max_length=12)
+    platform: str = Field(default="Amazon FBA", max_length=60)
+    shipping_channel: str = Field(default="air_ddp", max_length=32)
+    selling_price: float = Field(..., gt=0)
+    cost_cny: float = Field(default=0.0, ge=0)
+    packaging_cny: float = Field(default=3.5, ge=0)
+    weight_kg: float = Field(default=0.5, gt=0)
+    length_cm: float = Field(default=22.0, ge=0)
+    width_cm: float = Field(default=16.0, ge=0)
+    height_cm: float = Field(default=10.0, ge=0)
+    freight_rate_cny: float | None = None
+    fx_rate: float | None = None
+    customs_rate_pct: float | None = None
+    vat_rate_pct: float | None = None
+    referral_pct: float | None = None
+    fba_fee: float | None = None
+    return_rate_pct: float | None = 6.0
+    unsellable_ratio_pct: float | None = 45.0
+    return_proc_fee: float | None = None
+    acos_pct: float | None = 15.0
+
+
+class UrlImportBody(BaseModel):
+    url: str = Field(..., min_length=8, max_length=800)
+
+
+class CsGenerateBody(BaseModel):
+    scenario: str = Field(default="review_recovery", max_length=40)
+    market: str = Field(default="US", max_length=12)
+    product_name: str = Field(default="", max_length=200)
+    order_id: str = Field(default="", max_length=80)
+    customer_message: str = Field(..., min_length=4, max_length=4000)
+    policy_stance: str = Field(default="", max_length=1000)
+
+
+@app.post("/api/economics/calc")
+async def api_economics_calc(body: EconomicsCalcBody) -> dict[str, Any]:
+    return {"ok": True, "result": calculate_unit_economics(body.model_dump())}
+
+
+@app.post("/api/import/reviews")
+async def api_import_reviews(request: Request) -> dict[str, Any]:
+    try:
+        filename, file_bytes, _ = await extract_uploaded_file(request)
+        if not file_bytes:
+            raise ValueError("未接收到文件内容。")
+        parsed = parse_reviews_upload(filename, file_bytes)
+        return {"ok": True, **parsed}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/import/url")
+async def api_import_url(body: UrlImportBody) -> dict[str, Any]:
+    try:
+        return await fetch_product_from_url(body.url)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/cs/presets")
+async def api_cs_presets() -> dict[str, Any]:
+    return {"scenarios": CS_SCENARIOS, "presets": CS_PRESETS}
+
+
+@app.post("/api/cs/generate")
+async def api_cs_generate(body: CsGenerateBody) -> dict[str, Any]:
+    try:
+        return await generate_cs_reply(body.model_dump(), router_client)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/batch/template.csv")
+async def api_batch_template_csv() -> Response:
+    csv_bytes = build_batch_template_csv()
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="crossborder-batch-sku-template.csv"'},
+    )
+
+
+@app.get("/api/batch/demo")
+async def api_batch_demo() -> dict[str, Any]:
+    return {"skus": DEMO_BATCH_SKUS}
+
+
+@app.post("/api/batch/run")
+async def api_batch_run(request: Request) -> StreamingResponse:
+    try:
+        filename, file_bytes, data = await extract_uploaded_file(request)
+        mode = str(data.get("mode") or "audit").strip().lower()
+        if file_bytes:
+            skus = parse_sku_batch_upload(filename, file_bytes)
+        elif isinstance(data.get("rows"), list) and data["rows"]:
+            skus = data["rows"][:30]
+        else:
+            skus = DEMO_BATCH_SKUS
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    async def event_generator():
+        try:
+            async for ev in run_batch_stream(skus, mode, router_client, save_batch_record):
+                if await request.is_disconnected():
+                    break
+                yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+        except Exception as exc:
+            err_ev = {"type": "error", "message": str(exc)}
+            yield f"data: {json.dumps(err_ev, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.get("/api/batch/{batch_id}/export.csv")
+async def api_batch_export_csv(batch_id: str) -> Response:
+    batch = load_batch_record(batch_id)
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch record not found")
+    csv_bytes = render_batch_export_csv(batch)
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{batch_id}-audit.csv"'},
     )

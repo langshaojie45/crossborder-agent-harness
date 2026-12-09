@@ -208,7 +208,7 @@
             <span class="proj-meta">Docker · Magpie Gateway · systemd · LLM + TTS</span>
           </div>
           <ul class="proj-list">
-            <li><strong>多模型统一网关与门户聚合：</strong>使用 Docker 在生产主机部署 <strong>Magpie</strong>（OpenAI 协议兼容），协同调用 Claude、DeepSeek、Gemini 等模型；搭建 <code>Server Hub</code> 服务聚合门户与 <code>Caddy</code> 自动 HTTPS 反向代理，统一监控容器与服务健康状态。</li>
+            <li><strong>多模型统一网关与门户聚合：</strong>使用 Docker 在生产主机部署 <strong>Magpie</strong>（OpenAI 协议兼容），协同调用 Claude、DeepSeek、Gemini 等模型；搭建 <code>Server Hub</code> 门户、服务器运维面板、自建 <code>frps</code> 内网穿透与跨境多节点中转网络、<code>Caddy</code> 自动 HTTPS 反向代理，统一监控容器与服务健康状态。</li>
             <li><strong>无人值守定时内容流水线：</strong>构建每日 07:00 自动触发的资讯抓取 → LLM 结构化出稿 → TTS 语音合成 → 推送通知与 Web 阅读后台，具备持久化运行日志、内存限额控制与异常容错能力。</li>
           </ul>
         </div>
@@ -231,7 +231,7 @@
         <div class="stack-grid">
           <div class="stack-row"><strong>Agent &amp; Harness：</strong>Claude Code、Antigravity、DeepSeek Harness、ZCode、CC Switch、Skills / MCP 编排</div>
           <div class="stack-row"><strong>模型与云端网关：</strong>Magpie AI Gateway、Claude、DeepSeek（Pro/Flash）、Gemini、ChatGPT、Kimi、豆包</div>
-          <div class="stack-row"><strong>工程开发与运维：</strong>Python（FastAPI / Asyncio / SQLite）、HTML/CSS/JS、Playwright、Docker、Linux、Caddy、systemd、Git / 私有 Gitea、frp、微信小程序、DevEco Studio</div>
+          <div class="stack-row"><strong>工程开发与运维：</strong>Python（FastAPI / Asyncio / SQLite）、HTML/CSS/JS、Playwright、Docker、Linux、Caddy、systemd、Git / 私有 Gitea、自建 frps/frpc 内网穿透、自建跨境代理/中转节点与链式规则分流、微信小程序、DevEco Studio</div>
         </div>
       </section>
 

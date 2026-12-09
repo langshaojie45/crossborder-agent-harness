@@ -1,4 +1,4 @@
-/* Minimalist 2-Zone Workbench JS (Relative API paths for /crossborder/) */
+/* Full-Lifecycle CrossBorder Operations & Agent Harness Workbench JS (v4) */
 
 const state = {
   presets: [],
@@ -10,6 +10,13 @@ const state = {
   isRunning: false,
   timerHandle: null,
   runStartTs: 0,
+  batchRows: [],
+  batchFilename: "",
+  batchB64: "",
+  batchRunning: false,
+  lastBatchResult: null,
+  csPresets: [],
+  csBusy: false,
 };
 
 const STAGE_LABELS = {
@@ -46,6 +53,44 @@ function highlightViolations(rawText, violations) {
   return html;
 }
 
+function utf8Bytes(str) {
+  return new TextEncoder().encode(String(str || "")).length;
+}
+
+function cleanSearchTerms(raw, maxBytes = 250) {
+  const tokens = String(raw || "")
+    .split(/[\s,;，；、]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const seen = new Set();
+  const kept = [];
+  let bytes = 0;
+  for (const tok of tokens) {
+    const low = tok.toLowerCase();
+    if (seen.has(low)) continue;
+    seen.add(low);
+    const tb = utf8Bytes(tok);
+    const sep = kept.length ? 1 : 0;
+    if (bytes + sep + tb <= maxBytes) {
+      kept.push(tok);
+      bytes += sep + tb;
+    } else {
+      break;
+    }
+  }
+  return kept.join(" ");
+}
+
+function arrayBufferToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
 async function apiJson(url, opts = {}) {
   const resp = await fetch(url, opts);
   if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
@@ -56,20 +101,34 @@ async function apiJson(url, opts = {}) {
 function switchView(view) {
   document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
-  if (view === "skills") loadSkills();
-  if (view === "routing") loadRouting();
+  if (view === "economics") runEconomicsCalc();
+  if (view === "batch" && state.batchRows.length === 0 && !state.batchB64 && !state.lastBatchResult) loadBatchDemo();
+  if (view === "cs" && state.csPresets.length === 0) loadCsPresets();
+  if (view === "settings") {
+    loadSkills();
+    loadRouting();
+  }
 }
 
 document.querySelectorAll(".nav-btn").forEach((btn) => {
   btn.addEventListener("click", () => switchView(btn.dataset.view));
 });
 
+document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.settingsTab;
+    document.querySelectorAll("[data-settings-tab]").forEach((b) => b.classList.toggle("active", b.dataset.settingsTab === target));
+    document.getElementById("settings-skills").classList.toggle("hidden", target !== "skills");
+    document.getElementById("settings-routing").classList.toggle("hidden", target !== "routing");
+  });
+});
+
 function switchTab(tab) {
-  document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-  document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
+  document.querySelectorAll("#view-workspace .tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll("#view-workspace .tab-pane").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
 }
 
-document.querySelectorAll(".tab-btn").forEach((btn) => {
+document.querySelectorAll("#view-workspace .tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
 
@@ -154,7 +213,25 @@ function stopTimer() {
   }
 }
 
-/* ---------------- Presets & Custom Modal ---------------- */
+/* ---------------- Presets, CSV/XLSX & URL Importer ---------------- */
+function applyPresetEconomics(preset) {
+  const ec = preset && preset.economics;
+  if (!ec) return;
+  document.getElementById("econMarket").value = ec.market || "US";
+  document.getElementById("econPlatform").value = ec.platform || "Amazon FBA";
+  document.getElementById("econPrice").value = ec.selling_price ?? 39.99;
+  document.getElementById("econCostCny").value = ec.cost_cny ?? 46;
+  document.getElementById("econPkgCny").value = ec.packaging_cny ?? 4;
+  document.getElementById("econChannel").value = ec.shipping_channel || "air_ddp";
+  document.getElementById("econWeightKg").value = ec.weight_kg ?? 0.65;
+  document.getElementById("econFbaFee").value = ec.fba_fee ?? 5.5;
+  document.getElementById("econLen").value = ec.length_cm ?? 22;
+  document.getElementById("econWid").value = ec.width_cm ?? 16;
+  document.getElementById("econHei").value = ec.height_cm ?? 10;
+  document.getElementById("econReturnPct").value = ec.return_rate_pct ?? 6;
+  document.getElementById("econAcosPct").value = ec.acos_pct ?? 15;
+}
+
 function applyPreset(preset) {
   state.activePresetId = preset.id;
   document.querySelectorAll(".preset-item").forEach((b) => b.classList.toggle("active", b.dataset.id === preset.id));
@@ -164,6 +241,7 @@ function applyPreset(preset) {
   document.getElementById("sellingPoints").value = preset.selling_points;
   document.getElementById("reviewsText").value = preset.reviews_text;
   document.getElementById("referenceUrl").value = preset.reference_url || "";
+  applyPresetEconomics(preset);
 }
 
 async function loadPresets() {
@@ -192,17 +270,66 @@ async function loadPresets() {
   if (state.presets.length > 0) applyPreset(state.presets[0]);
 }
 
+document.getElementById("jumpEconBtn").addEventListener("click", () => {
+  switchView("economics");
+});
+
 const customModal = document.getElementById("customModal");
 document.getElementById("openCustomBtn").addEventListener("click", () => customModal.showModal());
 document.getElementById("closeCustomBtn").addEventListener("click", () => customModal.close());
 document.getElementById("saveCustomOnlyBtn").addEventListener("click", () => {
   customModal.close();
-  document.getElementById("runStateLabel").textContent = "已更新自定义资料，点击上方启动";
+  document.getElementById("runStateLabel").textContent = "已更新商品资料，点击上方启动";
 });
 document.getElementById("customForm").addEventListener("submit", (e) => {
   e.preventDefault();
   customModal.close();
   startPipeline();
+});
+
+document.getElementById("fetchUrlBtn").addEventListener("click", async () => {
+  const url = document.getElementById("referenceUrl").value.trim();
+  const msgEl = document.getElementById("importStatusMsg");
+  if (!url) return (msgEl.textContent = "请先填写商品页面 URL");
+  msgEl.textContent = "正在抓取网页字段...";
+  try {
+    const res = await apiJson("api/import/url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    if (res.product_name) document.getElementById("productName").value = res.product_name;
+    if (res.selling_points) document.getElementById("sellingPoints").value = res.selling_points;
+    if (res.reviews_text) document.getElementById("reviewsText").value = res.reviews_text;
+    if (res.price) document.getElementById("econPrice").value = res.price;
+    msgEl.textContent = res.reviews_text
+      ? `已抓取商品信息与内嵌评论`
+      : `已抓商品标题与卖点（若目标站不含评论请再上传 CSV/XLSX）`;
+  } catch (err) {
+    msgEl.textContent = `抓取提示：${err.message}`;
+  }
+});
+
+document.getElementById("reviewsFileInput").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const msgEl = document.getElementById("importStatusMsg");
+  msgEl.textContent = `正在解析 ${file.name}...`;
+  try {
+    const buf = await file.arrayBuffer();
+    const res = await apiJson("api/import/reviews", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: file.name, content_b64: arrayBufferToBase64(buf) }),
+    });
+    document.getElementById("reviewsText").value = res.reviews_text || "";
+    const avg = res.stats && res.stats.avg_rating ? ` · 均分 ${res.stats.avg_rating}★` : "";
+    msgEl.textContent = `✓ 已从 ${res.total_rows} 条中分层抽取 ${res.sampled_rows} 条高信号样本${avg}`;
+  } catch (err) {
+    msgEl.textContent = `导入失败：${err.message}`;
+  } finally {
+    e.target.value = "";
+  }
 });
 
 /* ---------------- Trace Logs (Tab 4) ---------------- */
@@ -255,7 +382,7 @@ function upsertTraceRow(ev) {
   }
 }
 
-/* ---------------- Render Deliverables ---------------- */
+/* ---------------- Render Single SKU Outputs ---------------- */
 function renderRunOutputs(run) {
   state.currentRun = run;
   const insight = run.insight || {};
@@ -264,7 +391,6 @@ function renderRunOutputs(run) {
   const telemetry = run.telemetry || {};
   const isApproved = run.status === "approved";
 
-  // Canvas Header
   document.getElementById("canvasProductTitle").textContent = run.product_name;
   document.getElementById("canvasMeta").textContent =
     `${run.market} · ${run.platform} · ${isApproved ? "已审核放行" : "待人工审核"} · 耗时 ${(Number(telemetry.total_latency_ms || 0) / 1000).toFixed(1)}s`;
@@ -284,6 +410,20 @@ function renderRunOutputs(run) {
   const pos = Number(sb.positive_pct || 55);
   const neu = Number(sb.neutral_pct || 15);
   const neg = Number(sb.negative_pct || 30);
+
+  const rs = insight.review_stats || {};
+  let starHtml = "";
+  if (rs.rated > 0 && rs.counts) {
+    const c = rs.counts;
+    starHtml = `
+      <div class="star-strip">
+        <div class="star-pills">
+          <strong>实测星级分布 (均分 ${rs.avg_rating}★)</strong>
+          ${[5, 4, 3, 2, 1].map((s) => `<span class="star-pill">${s}★:${c[s] || 0}</span>`).join("")}
+        </div>
+        <button type="button" class="btn ghost small" id="draftRecoveryFromInsightBtn">✉ 基于差评生成挽回邮件</button>
+      </div>`;
+  }
 
   const painRows = (insight.pain_points || [])
     .map((pp) => {
@@ -313,6 +453,8 @@ function renderRunOutputs(run) {
       <div class="metric-cell"><div class="metric-k">估算成本</div><div class="metric-v">¥${Number(telemetry.total_cost_rmb || 0).toFixed(4)}</div></div>
     </div>
 
+    ${starHtml}
+
     <div class="sent-wrap">
       <div class="sent-head">
         <span>海外买家情感分布</span>
@@ -337,7 +479,18 @@ function renderRunOutputs(run) {
     </div>
   `;
 
-  // Tab 2: Storefront & Diff
+  insightBox.querySelector("#draftRecoveryFromInsightBtn")?.addEventListener("click", () => {
+    const firstNeg = (run.reviews || []).find((r) => /[12]★/.test(r.text)) || (run.reviews || [])[0];
+    document.getElementById("csScenario").value = "review_recovery";
+    document.getElementById("csMarket").value = run.market || "US";
+    document.getElementById("csProduct").value = run.product_name || "";
+    document.getElementById("csCustomerMsg").value = firstNeg ? firstNeg.text : "";
+    const topFix = (insight.pain_points || [])[0]?.actionable_fix || "致歉并提供免费更换新配件或部分退款方案（严禁提改评/删评）";
+    document.getElementById("csPolicyStance").value = topFix;
+    switchView("cs");
+  });
+
+  // Tab 2: Storefront & Diff + 250-Byte Search Terms Meter
   document.getElementById("listingEmpty").classList.add("hidden");
   const listingBox = document.getElementById("listingContent");
   listingBox.classList.remove("hidden");
@@ -359,13 +512,18 @@ function renderRunOutputs(run) {
     diffHtml = `<div class="diff-strip clean">✓ 初稿一次性通过全部违禁词、字数与结构校验。</div>`;
   }
 
+  const rawKw = String(listing.backend_keywords || "");
+  const kwBytes = utf8Bytes(rawKw);
+  const kwHasPunct = /[,;，；、]/.test(rawKw);
+  const kwOk = kwBytes <= 250 && !kwHasPunct;
+
   const bullets = listing.bullets || [];
   const bulletsZh = listing.bullets_zh || [];
-  const kwChips = String(listing.backend_keywords || "")
-    .split(/[,，\n]+/)
+  const kwChips = rawKw
+    .split(/[\s,，\n]+/)
     .map((k) => k.trim())
     .filter(Boolean)
-    .slice(0, 14)
+    .slice(0, 18)
     .map((k) => `<span class="kw-chip">${esc(k)}</span>`)
     .join("");
 
@@ -397,7 +555,10 @@ function renderRunOutputs(run) {
     ${diffHtml}
     <div class="sf-header">
       <span class="muted">${esc(run.market)} · ${esc(run.platform)} 上架详情预览</span>
-      <button type="button" class="btn ghost small" id="toggleEditListingBtn">编辑文案</button>
+      <div class="btn-row">
+        <button type="button" class="btn ghost small" id="goEconFromListingBtn">算利润与 ACoS</button>
+        <button type="button" class="btn ghost small" id="toggleEditListingBtn">编辑文案</button>
+      </div>
     </div>
 
     <div id="listingEditorWrap" class="hidden editor-panel">
@@ -407,8 +568,14 @@ function renderRunOutputs(run) {
       </div>
       ${bulletInputs}
       <div class="edit-block" style="margin-bottom:0;">
-        <div class="edit-block-head"><strong>后台检索词</strong></div>
-        <textarea id="editKeywordsInput" rows="2">${esc(listing.backend_keywords || "")}</textarea>
+        <div class="edit-block-head">
+          <strong>后台检索词 (Search Terms)</strong>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="kw-meter ${kwOk ? "ok" : "bad"}" id="kwByteMeter">${kwBytes} / 250 B${kwHasPunct ? " · 含标点" : ""}</span>
+            <button type="button" class="copy-btn" id="cleanKwBtn">一键去重清标点</button>
+          </div>
+        </div>
+        <textarea id="editKeywordsInput" rows="2">${esc(rawKw)}</textarea>
       </div>
     </div>
 
@@ -417,7 +584,8 @@ function renderRunOutputs(run) {
     <ol class="sf-bullets">${sfBullets}</ol>
 
     <div class="kw-row">
-      <span class="muted" style="font-weight:600;">SEO 关键词：</span>
+      <span class="muted" style="font-weight:600;">后台检索词：</span>
+      <span class="kw-meter ${kwOk ? "ok" : "bad"}">${kwBytes} / 250 B</span>
       ${kwChips}
     </div>
 
@@ -427,11 +595,28 @@ function renderRunOutputs(run) {
     </div>
   `;
 
+  listingBox.querySelector("#goEconFromListingBtn")?.addEventListener("click", () => switchView("economics"));
   listingBox.querySelector("#toggleEditListingBtn")?.addEventListener("click", () => {
     document.getElementById("listingEditorWrap").classList.toggle("hidden");
   });
   listingBox.querySelector("#copyTitleBtn")?.addEventListener("click", () => {
     navigator.clipboard?.writeText(document.getElementById("editTitleInput").value);
+  });
+  listingBox.querySelector("#cleanKwBtn")?.addEventListener("click", () => {
+    const inp = document.getElementById("editKeywordsInput");
+    inp.value = cleanSearchTerms(inp.value, 250);
+    const meter = document.getElementById("kwByteMeter");
+    const b = utf8Bytes(inp.value);
+    meter.textContent = `${b} / 250 B · 已清洗`;
+    meter.className = "kw-meter ok";
+  });
+  listingBox.querySelector("#editKeywordsInput")?.addEventListener("input", (ev) => {
+    const val = ev.target.value;
+    const b = utf8Bytes(val);
+    const hp = /[,;，；、]/.test(val);
+    const meter = document.getElementById("kwByteMeter");
+    meter.textContent = `${b} / 250 B${hp ? " · 含标点" : ""}`;
+    meter.className = b <= 250 && !hp ? "kw-meter ok" : "kw-meter bad";
   });
   listingBox.querySelectorAll("[data-copy-idx]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -480,7 +665,7 @@ document.getElementById("closeEvidenceBtn").addEventListener("click", () => {
   document.getElementById("evidenceDialog").close();
 });
 
-/* ---------------- Pipeline Runner ---------------- */
+/* ---------------- Single SKU Pipeline Runner ---------------- */
 async function startPipeline() {
   if (state.isRunning) return;
   state.isRunning = true;
@@ -556,7 +741,6 @@ async function startPipeline() {
 
 document.getElementById("runBtn").addEventListener("click", startPipeline);
 
-/* ---------------- HitL Approval ---------------- */
 document.getElementById("approveBtn").addEventListener("click", async () => {
   if (!state.currentRun) return;
   const runId = state.currentRun.run_id;
@@ -581,7 +765,6 @@ document.getElementById("approveBtn").addEventListener("click", async () => {
   }
 });
 
-/* ---------------- Recent Runs Sidebar ---------------- */
 async function refreshRecentRuns(activeRunId = null) {
   try {
     const data = await apiJson("api/runs");
@@ -628,7 +811,373 @@ function loadRunIntoView(run) {
   (run.trace_events || []).forEach(upsertTraceRow);
 }
 
-/* ---------------- Skills & Routing ---------------- */
+/* ---------------- Module 2: Unit Economics & Break-even ACoS ---------------- */
+async function runEconomicsCalc() {
+  const payload = {
+    market: document.getElementById("econMarket").value,
+    platform: document.getElementById("econPlatform").value,
+    shipping_channel: document.getElementById("econChannel").value,
+    selling_price: Number(document.getElementById("econPrice").value) || 0.01,
+    cost_cny: Number(document.getElementById("econCostCny").value) || 0,
+    packaging_cny: Number(document.getElementById("econPkgCny").value) || 0,
+    weight_kg: Number(document.getElementById("econWeightKg").value) || 0.01,
+    fba_fee: Number(document.getElementById("econFbaFee").value),
+    length_cm: Number(document.getElementById("econLen").value) || 0,
+    width_cm: Number(document.getElementById("econWid").value) || 0,
+    height_cm: Number(document.getElementById("econHei").value) || 0,
+    return_rate_pct: Number(document.getElementById("econReturnPct").value) || 0,
+    acos_pct: Number(document.getElementById("econAcosPct").value) || 0,
+  };
+
+  try {
+    const data = await apiJson("api/economics/calc", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    renderEconomicsResult(data.result);
+  } catch (err) {
+    document.getElementById("econOutput").innerHTML = `<div class="panel-box" style="color:var(--danger);">计算异常：${esc(err.message)}</div>`;
+  }
+}
+
+function renderEconomicsResult(r) {
+  const barColors = {
+    cogs: "#0F2942",
+    first_mile: "#3B82F6",
+    platform: "#8B5CF6",
+    fba: "#F59E0B",
+    returns: "#EF4444",
+    ads: "#EC4899",
+    profit: "#0D7A6F",
+  };
+  const segs = (r.breakdown || [])
+    .filter((b) => b.pct_of_price > 0)
+    .map((b) => `<div style="width:${b.pct_of_price}%;background:${barColors[b.key] || "#94A3B8"}" title="${esc(b.label)}: ${b.pct_of_price}%"></div>`)
+    .join("");
+
+  const bRows = (r.breakdown || [])
+    .map(
+      (b) => `
+      <tr>
+        <td><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${barColors[b.key]};margin-right:6px;"></span>${esc(b.label)}</td>
+        <td>¥${Number(b.cny).toFixed(2)}</td>
+        <td>${Number(b.pct_of_price).toFixed(1)}%</td>
+      </tr>`
+    )
+    .join("");
+
+  const sensRows = (r.return_sensitivity || [])
+    .map(
+      (s) => `
+      <tr>
+        <td><strong>${s.return_rate_pct}%</strong> 退货率</td>
+        <td>${esc(r.symbol)}${Number(s.net_profit_foreign).toFixed(2)} (¥${Number(s.net_profit_cny).toFixed(1)})</td>
+        <td style="color:${s.net_margin_pct < 5 ? "var(--danger)" : "var(--teal)"};font-weight:600;">${s.net_margin_pct}%</td>
+        <td>${s.break_even_acos_pct}%</td>
+      </tr>`
+    )
+    .join("");
+
+  document.getElementById("econOutput").innerHTML = `
+    <div class="verdict-banner ${esc(r.verdict)}">
+      <div class="verdict-title">${esc(r.verdict_label)}</div>
+      <div class="verdict-sub">${esc(r.verdict_summary)}</div>
+    </div>
+
+    <div class="econ-kpi-grid">
+      <div class="econ-kpi"><div class="k">单件预估净利润</div><div class="v">${esc(r.symbol)}${r.net_profit_foreign}</div><div class="s">约 ¥${r.net_profit_cny} RMB</div></div>
+      <div class="econ-kpi"><div class="k">纯净利率 (Net Margin)</div><div class="v">${r.net_margin_pct}%</div><div class="s">ROI 资金回报 ${r.roi_pct}%</div></div>
+      <div class="econ-kpi"><div class="k">广告盈亏平衡 ACoS 上限</div><div class="v" style="color:var(--teal);">${r.break_even_acos_pct}%</div><div class="s">超过此线即赔本跑广告</div></div>
+      <div class="econ-kpi"><div class="k">保本底价 / 20%净利价</div><div class="v">${esc(r.symbol)}${r.break_even_price ?? "-"}</div><div class="s">20% 净利建议价 ${r.target_price_20pct ? esc(r.symbol) + r.target_price_20pct : "需先降成本"}</div></div>
+      <div class="econ-kpi"><div class="k">头程计费重 (实重 vs 体积重)</div><div class="v">${r.billable_weight_kg} kg</div><div class="s">${r.is_volumetric ? `⚠ 触发抛货 (${r.dim_weight_kg}kg)` : `实重主导 (体积 ${r.dim_weight_kg}kg)`}</div></div>
+      <div class="econ-kpi"><div class="k">单件到仓总成本 (Landed)</div><div class="v">¥${r.landed_cost_cny}</div><div class="s">含头程 ¥${r.first_mile_cny}</div></div>
+    </div>
+
+    <div class="panel-box">
+      <div style="font-size:13.5px;font-weight:700;color:var(--navy);">成本结构占比 &amp; 10 年操盘优化建议</div>
+      <div class="cost-bar-track">${segs}</div>
+      <ul class="insight-bullets">${(r.insights || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div class="panel-box" style="padding:12px 14px;">
+        <div style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:6px;">逐项费用拆解</div>
+        <table class="data-table"><thead><tr><th>科目</th><th>折合人民币</th><th>占售价比</th></tr></thead><tbody>${bRows}</tbody></table>
+      </div>
+      <div class="panel-box" style="padding:12px 14px;">
+        <div style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:6px;">退货率敏感度压测</div>
+        <table class="data-table"><thead><tr><th>退货率假设</th><th>单件净利</th><th>净利率</th><th>打平 ACoS</th></tr></thead><tbody>${sensRows}</tbody></table>
+      </div>
+    </div>
+  `;
+}
+
+document.getElementById("calcEconBtn").addEventListener("click", runEconomicsCalc);
+document.querySelectorAll("#view-economics input, #view-economics select").forEach((el) => {
+  el.addEventListener("change", runEconomicsCalc);
+});
+
+/* ---------------- Module 3: Batch Multi-SKU Compliance Audit & Repair ---------------- */
+async function loadBatchDemo() {
+  const res = await apiJson("api/batch/demo");
+  state.batchRows = res.skus || [];
+  state.batchFilename = "";
+  state.batchB64 = "";
+  document.getElementById("batchSourceInfo").textContent = `已加载 ${state.batchRows.length} 个跨境演示 SKU（含高危违禁词、250B 超限、德国夸张声明等实测样本）`;
+  document.getElementById("batchTbody").innerHTML = state.batchRows
+    .map(
+      (s) => `
+      <tr>
+        <td><strong>${esc(s.sku)}</strong><div class="muted">${esc(s.product_name)}</div></td>
+        <td>${esc(s.market)} · ${esc(s.platform)}</td>
+        <td><span class="pill-tag warn">待巡检</span></td>
+        <td><span class="kw-meter">${utf8Bytes(s.backend_keywords)} B</span></td>
+        <td>成本 ¥${s.cost_cny} / 售价 ${s.price}</td>
+        <td>—</td>
+        <td>—</td>
+      </tr>`
+    )
+    .join("");
+}
+
+document.getElementById("loadBatchDemoBtn").addEventListener("click", loadBatchDemo);
+
+document.getElementById("batchFileInput").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  state.batchFilename = file.name;
+  state.batchB64 = arrayBufferToBase64(buf);
+  state.batchRows = [];
+  document.getElementById("batchSourceInfo").textContent = `已选择表格：${file.name}（点击右侧「开始批量巡检」即可解析并逐行扫描）`;
+  e.target.value = "";
+});
+
+document.getElementById("runBatchBtn").addEventListener("click", async () => {
+  if (state.batchRunning) return;
+  if (!state.batchB64 && state.batchRows.length === 0) {
+    const demo = await apiJson("api/batch/demo");
+    state.batchRows = demo.skus || [];
+  }
+  state.batchRunning = true;
+  const btn = document.getElementById("runBatchBtn");
+  btn.disabled = true;
+  btn.textContent = "批量巡检中...";
+  document.getElementById("exportBatchCsvBtn").classList.add("hidden");
+  document.getElementById("batchSummaryStrip").classList.add("hidden");
+
+  const mode = document.getElementById("batchModeSelect").value;
+  const reqBody = state.batchB64
+    ? { filename: state.batchFilename, content_b64: state.batchB64, mode }
+    : { rows: state.batchRows, mode };
+
+  const tbody = document.getElementById("batchTbody");
+  tbody.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">正在并发巡检与合规诊断...</td></tr>`;
+  const renderedItems = [];
+
+  try {
+    const resp = await fetch("api/batch/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(reqBody),
+    });
+    if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop() || "";
+
+      for (const chunk of parts) {
+        const line = chunk.split("\n").find((l) => l.startsWith("data: "));
+        if (!line) continue;
+        const ev = JSON.parse(line.slice(6));
+        if (ev.type === "sku_done") {
+          renderedItems[ev.index] = ev.item;
+          renderBatchTable(renderedItems.filter(Boolean));
+          document.getElementById("batchSourceInfo").textContent = `巡检进度：${ev.done} / ${ev.total} SKU`;
+        } else if (ev.type === "batch_done") {
+          const b = ev.batch;
+          state.lastBatchResult = b;
+          renderBatchTable(b.items || []);
+          document.getElementById("batchSourceInfo").textContent = `巡检完成：共 ${b.total} 个 SKU，命中 ${b.flagged_count} 个问题，自动修复 ${b.repaired_count} 个`;
+          const strip = document.getElementById("batchSummaryStrip");
+          strip.classList.remove("hidden");
+          strip.innerHTML = `
+            <div class="metric-cell"><div class="metric-k">巡检 SKU 数</div><div class="metric-v">${b.total}</div></div>
+            <div class="metric-cell"><div class="metric-k">初检命中违规</div><div class="metric-v" style="color:var(--danger);">${b.flagged_count}</div></div>
+            <div class="metric-cell"><div class="metric-k">AI 自动修复通过</div><div class="metric-v" style="color:var(--teal);">${b.repaired_count}</div></div>
+            <div class="metric-cell"><div class="metric-k">本次巡检成本</div><div class="metric-v">¥${Number(b.total_cost_rmb || 0).toFixed(4)}</div></div>
+          `;
+          const expBtn = document.getElementById("exportBatchCsvBtn");
+          expBtn.href = `api/batch/${encodeURIComponent(b.batch_id)}/export.csv`;
+          expBtn.classList.remove("hidden");
+        } else if (ev.type === "error") {
+          throw new Error(ev.message);
+        }
+      }
+    }
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="7" style="color:var(--danger);text-align:center;padding:24px;">巡检报错：${esc(err.message)}</td></tr>`;
+  } finally {
+    state.batchRunning = false;
+    btn.disabled = false;
+    btn.textContent = "开始批量巡检";
+  }
+});
+
+function renderBatchTable(items) {
+  const tbody = document.getElementById("batchTbody");
+  tbody.innerHTML = items
+    .map((it, idx) => {
+      const vList = (it.initial_violations || []).map((v) => `<code>${esc(v.match)}</code>`).join(" ");
+      const kw = it.kw_audit || {};
+      const finalBytes = utf8Bytes(it.final_backend_keywords);
+      const mg = it.margin;
+      const mgHtml = mg
+        ? `<strong>${mg.net_margin_pct}%</strong> / 打平 ${mg.break_even_acos_pct}% <span class="pill-tag ${mg.verdict === "GO" ? "ok" : mg.verdict === "CAUTION" ? "warn" : "bad"}">${mg.verdict}</span>`
+        : `<span class="muted">未填成本/售价</span>`;
+      const finalBadge = it.repaired
+        ? (it.final_passed ? `<span class="pill-tag ok">✓ AI 已修复通过</span>` : `<span class="pill-tag warn">部分修复</span>`)
+        : (it.final_passed ? `<span class="pill-tag ok">✓ 合规</span>` : `<span class="pill-tag bad">待修复 (${(it.final_violations || []).length})</span>`);
+
+      return `
+        <tr>
+          <td><strong>${esc(it.sku)}</strong><div class="muted">${esc(it.product_name)}</div></td>
+          <td>${esc(it.market)}<div class="muted">${esc(it.platform)}</div></td>
+          <td>${it.initial_passed ? `<span class="pill-tag ok">一次性通过</span>` : `<span class="pill-tag bad">命中 ${it.initial_violations.length} 项</span><div style="margin-top:4px;">${vList}</div>`}</td>
+          <td><span class="kw-meter ${finalBytes <= 250 && !/[,;，；、]/.test(it.final_backend_keywords) ? "ok" : "bad"}">${kw.byte_len || 0}B → ${finalBytes}B</span></td>
+          <td>${mgHtml}</td>
+          <td>${finalBadge}</td>
+          <td><button type="button" class="copy-btn" data-batch-idx="${idx}">查看对比</button></td>
+        </tr>`;
+    })
+    .join("");
+
+  tbody.querySelectorAll("[data-batch-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const it = items[Number(btn.dataset.batchIdx)];
+      if (!it) return;
+      document.getElementById("batchDetailTitle").textContent = `${it.sku} · ${it.product_name}`;
+      document.getElementById("batchDetailBody").innerHTML = `
+        <div class="diff-strip" style="margin-top:0;">
+          <div class="diff-col">
+            <div class="diff-label bad">原标题（命中：${(it.initial_violations || []).map((v) => esc(v.match)).join(" / ") || "无"}）</div>
+            <div>${highlightViolations(it.original_title, it.initial_violations)}</div>
+          </div>
+          <div class="diff-col">
+            <div class="diff-label good">终稿标题（可直接上架）</div>
+            <div style="font-weight:600;">${esc(it.final_title)}</div>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <div class="muted" style="font-weight:600;">清洗后后台检索词（${utf8Bytes(it.final_backend_keywords)} / 250 Bytes）：</div>
+          <div class="evidence-body" style="margin-top:4px;font-family:var(--mono);font-size:12px;">${esc(it.final_backend_keywords)}</div>
+        </div>
+      `;
+      document.getElementById("batchDetailDialog").showModal();
+    });
+  });
+}
+
+document.getElementById("closeBatchDetailBtn").addEventListener("click", () => {
+  document.getElementById("batchDetailDialog").close();
+});
+
+/* ---------------- Module 4: Overseas Buyer CS & B2B RFQ Agent ---------------- */
+async function loadCsPresets() {
+  const data = await apiJson("api/cs/presets");
+  state.csPresets = data.presets || [];
+  const box = document.getElementById("csPresetBtns");
+  box.innerHTML = state.csPresets
+    .map((p) => `<button type="button" class="cs-preset-btn" data-cs-id="${esc(p.id)}"><strong>${esc(p.label)}</strong></button>`)
+    .join("");
+  box.querySelectorAll("[data-cs-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = state.csPresets.find((x) => x.id === btn.dataset.csId);
+      if (!p) return;
+      document.getElementById("csScenario").value = p.scenario;
+      document.getElementById("csMarket").value = p.market;
+      document.getElementById("csProduct").value = p.product_name;
+      document.getElementById("csOrderId").value = p.order_id;
+      document.getElementById("csCustomerMsg").value = p.customer_message;
+      document.getElementById("csPolicyStance").value = p.policy_stance;
+    });
+  });
+  if (state.csPresets[0]) box.querySelector("[data-cs-id]")?.click();
+}
+
+document.getElementById("csForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (state.csBusy) return;
+  state.csBusy = true;
+  const btn = document.getElementById("csGenerateBtn");
+  btn.disabled = true;
+  btn.textContent = "正在生成并做政策合规体检...";
+
+  try {
+    const res = await apiJson("api/cs/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scenario: document.getElementById("csScenario").value,
+        market: document.getElementById("csMarket").value,
+        product_name: document.getElementById("csProduct").value.trim(),
+        order_id: document.getElementById("csOrderId").value.trim(),
+        customer_message: document.getElementById("csCustomerMsg").value.trim(),
+        policy_stance: document.getElementById("csPolicyStance").value.trim(),
+      }),
+    });
+    const check = res.policy_check || {};
+    const bannerCls = check.passed ? (res.repaired ? "warn" : "GO") : "KILL";
+    const bannerTxt = check.passed
+      ? (res.repaired
+          ? "⚡ 初稿触发站内信政策风险，Harness 已自动拦截并重写至 100% 合规"
+          : "✓ 通过 Amazon 站内信政策红线校验（无诱导删评/索评/站外导流表达）")
+      : `⚠ 仍有政策风险：${(check.violations || []).map((v) => v.detail).join("；")}`;
+
+    document.getElementById("csOutput").innerHTML = `
+      <div class="verdict-banner ${bannerCls === "GO" ? "GO" : bannerCls === "warn" ? "CAUTION" : "KILL"}" style="padding:10px 14px;margin-bottom:12px;">
+        <div style="font-size:13px;font-weight:700;">${esc(bannerTxt)}</div>
+      </div>
+      <div class="edit-block-head">
+        <strong>邮件标题：${esc(res.subject)}</strong>
+        <button type="button" class="copy-btn" id="copyCsBtn">一键复制外文正文</button>
+      </div>
+      <div class="cs-reply-grid">
+        <div>
+          <div class="muted" style="font-weight:600;margin-bottom:4px;">外文回复正文（可直接发送）</div>
+          <div class="cs-email-box" id="csForeignBody">${esc(res.reply_foreign)}</div>
+        </div>
+        <div>
+          <div class="muted" style="font-weight:600;margin-bottom:4px;">中文完整对照译文</div>
+          <div class="cs-email-box">${esc(res.reply_zh)}</div>
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <div class="muted" style="font-weight:600;">应对策略与风控说明（本次耗时成本 ¥${Number(res.total_cost_rmb || 0).toFixed(4)}）：</div>
+        <ul class="insight-bullets">${(res.strategy_notes || []).map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+      </div>
+    `;
+    document.getElementById("copyCsBtn")?.addEventListener("click", () => {
+      navigator.clipboard?.writeText(`Subject: ${res.subject}\n\n${res.reply_foreign}`);
+    });
+  } catch (err) {
+    document.getElementById("csOutput").innerHTML = `<div style="color:var(--danger);">生成失败：${esc(err.message)}</div>`;
+  } finally {
+    state.csBusy = false;
+    btn.disabled = false;
+    btn.textContent = "生成合规回复邮件";
+  }
+});
+
+/* ---------------- Module 5: Skills & Magpie Routing ---------------- */
 async function loadSkills() {
   const data = await apiJson("api/skills");
   state.skills = data.skills || [];
@@ -772,7 +1321,12 @@ async function init() {
     const detail = await apiJson(`api/runs/${encodeURIComponent(runs[0].run_id)}`);
     if (detail.run) loadRunIntoView(detail.run);
   }
-  const qTab = new URLSearchParams(location.search).get("tab");
+  const params = new URLSearchParams(location.search);
+  const qView = params.get("view");
+  if (qView && ["workspace", "economics", "batch", "cs", "settings"].includes(qView)) {
+    switchView(qView);
+  }
+  const qTab = params.get("tab");
   if (qTab && ["insight", "listing", "social", "logs"].includes(qTab)) {
     switchTab(qTab);
   }

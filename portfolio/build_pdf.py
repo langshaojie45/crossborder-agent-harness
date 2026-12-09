@@ -56,8 +56,8 @@ def main() -> None:
         pix.save(str(out_png))
         print(f"Rendered preview: {out_png} ({pix.width}x{pix.height})")
 
-    if num_pages != 2:
-        raise SystemExit(f"Expected strictly 2 pages, got {num_pages}")
+    if num_pages != 3:
+        raise SystemExit(f"Expected strictly 3 pages, got {num_pages}")
 
 
 if __name__ == "__main__":

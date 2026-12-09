@@ -223,7 +223,85 @@
       margin-top: 3px;
     }
 
-    /* Page 2 Spotlight Case */
+    /* Page 2 Visual Proof Cards */
+    .infra-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .infra-card {
+      border: 1px solid #D9E0E8;
+      border-radius: 7px;
+      background: #FFFFFF;
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: 1.28fr 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+    .infra-card.teal-border {
+      border-color: #99D3CB;
+      background: #FAFCFC;
+    }
+    .infra-shot {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .infra-shot img {
+      width: 100%;
+      max-height: 82mm;
+      object-fit: contain;
+      border: 1px solid #CBD5E1;
+      border-radius: 5px;
+      background: #F8FAFC;
+      display: block;
+    }
+    .infra-cap {
+      font-size: 7.5pt;
+      color: #526071;
+      text-align: center;
+      line-height: 1.3;
+    }
+    .infra-body h3 {
+      margin: 0 0 6px 0;
+      font-size: 9.8pt;
+      color: #0F2942;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .infra-badge {
+      font-size: 7.2pt;
+      font-weight: 700;
+      padding: 1.5px 7px;
+      border-radius: 999px;
+      background: #E6F4F2;
+      color: #0D7A6F;
+      white-space: nowrap;
+    }
+    .infra-badge.navy {
+      background: #EBF1F6;
+      color: #0F2942;
+    }
+    .infra-points {
+      margin: 0;
+      padding-left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .infra-points li {
+      font-size: 8.2pt;
+      color: #334155;
+      line-height: 1.44;
+    }
+    .infra-points strong {
+      color: #0F2942;
+    }
+
+    /* Page 3 Spotlight Case */
     .spotlight {
       border: 1.5px solid #0D7A6F;
       border-radius: 7px;
@@ -373,16 +451,17 @@
   <!-- ================= PAGE 1 ================= -->
   <section class="page page-break">
     <div>
-      <!-- Top Header (可按需在下方 hero-meta 中补充你的姓名 / 电话 / 学校) -->
+      <!-- Top Header -->
       <header class="hero">
         <div>
           <h1>AI Agent 工程与自动化工作流 · 个人技术与产出简介</h1>
-          <p class="sub">大三在读｜专注 Agent Harness 编排、云端多模型路由与端到端业务闭环落地</p>
-          <div class="hero-meta">定位：非“只会玩聊天框”的学生开发者，具备独立需求拆解、全栈实现与 Linux 生产运维能力</div>
+          <p class="sub">郎少杰 ｜ 河北东方学院 · 人工智能专业（大三）｜ 英语 CET-4 / CET-6 ｜ 手机/微信：15311719061</p>
+          <div class="hero-meta">定位：专注 Agent Harness 编排、云端多模型路由、网络穿透与端到端业务闭环 ｜ GitHub: github.com/langshaojie45</div>
         </div>
         <div class="hero-badge">
-          <span class="tag">线上实时可验货</span>
+          <span class="tag">线上可验货 · 源码开源</span>
           <a href="https://101.201.108.202/crossborder/">101.201.108.202/crossborder/</a>
+          <a href="https://github.com/langshaojie45" style="margin-top:2px;color:#A7F3D0;">github.com/langshaojie45</a>
         </div>
       </header>
 
@@ -465,13 +544,14 @@
             <span class="chip">Caddy HTTPS</span>
             <span class="chip">systemd</span>
             <span class="chip">Playwright</span>
-            <span class="chip">frp 内网穿透</span>
+            <span class="chip dark">frps 内网穿透</span>
+            <span class="chip dark">自建代理中转 / 链式分流</span>
             <span class="chip">微信开发者工具</span>
             <span class="chip">DevEco Studio</span>
             <span class="chip">VMware / Obsidian</span>
           </div>
           <p class="layer-desc">
-            熟练使用 Python（FastAPI / Asyncio / SQLite）、Web 前后端轻量看板、无头浏览器自动化及小程序/跨端工程；习惯用 Git 版本管理与私有 Gitea 托管，能直接在 Linux 生产机完成容器编排、反向代理与内存限额调优。
+            熟练使用 Python（FastAPI / Asyncio / SQLite）、Web 看板、Playwright 自动化及跨端工程；具备 Caddy HTTPS 反向代理、自建 frps/frpc 内网穿透与跨境代理/中转节点搭建及链式规则分流能力，独立完成网络排障与 Linux 生产运维。
           </p>
         </div>
       </div>
@@ -567,16 +647,84 @@
     </div>
 
     <footer class="footer">
-      <span>第 1 / 2 页 · 工具链与云端工程架构</span>
+      <span>第 1 / 3 页 · 工具链与云端工程架构</span>
       <span><strong>在线可验证地址：</strong>https://101.201.108.202/crossborder/</span>
     </footer>
   </section>
 
-  <!-- ================= PAGE 2 ================= -->
+  <!-- ================= PAGE 2: SERVER OPS & NETWORKING ================= -->
+  <section class="page page-break">
+    <div>
+      <div class="sec-head" style="margin-top:0;">
+        <h2>三、云端运维监控、网络搭建与内网穿透实战</h2>
+        <span>从服务器可观测性、HTTPS 反代到海外 API 多节点分流与内网穿透</span>
+      </div>
+
+      <div class="infra-stack">
+        <!-- Proof 1: Server Panel -->
+        <div class="infra-card">
+          <div class="infra-shot">
+            <img src="assets/server_panel.png" alt="阿里云 ECS 实时运维面板">
+            <div class="infra-cap">图 1：阿里云 ECS 实时运维面板（101.201.108.202/static/server-panel.html）</div>
+          </div>
+          <div class="infra-body">
+            <h3><span>云端运维监控与 frps 内网穿透</span><span class="infra-badge navy">32 天+ 稳定运行</span></h3>
+            <ul class="infra-points">
+              <li><strong>云端容器与资源可观测性：</strong>独立维护 7 个 Docker 容器与多套 <code>systemd</code> 服务，实时监控 CPU / 内存 / 磁盘、近 14 天趋势及令牌鉴权远程重启与日志查看。</li>
+              <li><strong>Caddy HTTPS 反向代理与排障：</strong>配置自动短生命周期 TLS 证书、SSE 流式透传与同源 API 代理（亲手定位并解决 HTTPS Mixed Content 拦截问题）。</li>
+              <li><strong><code>frps</code> 内网穿透与安全防护：</strong>云端常驻 <code>frps</code>（<code>7000/8088</code> 端口）配合客户端 <code>frpc</code>，实现本地开发机/内网服务向公网的安全穿透与联调；叠加 <code>fail2ban</code> SSH 防爆破与内存限额隔离。</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Proof 2: Clash Verge Network Routing -->
+        <div class="infra-card teal-border">
+          <div class="infra-shot">
+            <img src="assets/network_routing.png" alt="Clash Verge 自建跨境节点与链式代理策略">
+            <div class="infra-cap">图 2：全链路自建跨境节点、自定义规则分流与链式落地策略（Clash Verge）</div>
+          </div>
+          <div class="infra-body">
+            <h3><span>全链路自建跨境网络与链式分流架构</span><span class="infra-badge">服务端自建 · 容灾</span></h3>
+            <ul class="infra-points">
+              <li><strong>服务端到客户端全链路自建：</strong>并非套用现成第三方订阅，而是独立完成<strong>海外节点与协议服务端部署（Trojan / UDP）、多线路中转与自定义订阅规则维护</strong>，在客户端通过<code>规则模式</code>按域名精细拆分 <code>AI-Chain</code>、<code>Gemini-US</code>、<code>US-Exit</code> 等策略组，避免影响国内及内网业务。</li>
+              <li><strong>链式落地 + <code>URLTest</code> 择优 + 家宽 <code>Fallback</code> 容灾：</strong>自建中转通道结合低延迟专线（约 214–225ms 自动测速择优）与纯净美国住宅/家宽落地节点串联，在触发风控或线路波动时自动切换容灾，保障 Claude / Gemini / OpenAI 自动化流水线与跨境站点稳定运行。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-head" style="margin-top:12px;">
+        <h2>网络与基础设施实战落地价值</h2>
+        <span>省去团队调试海外连通性与内网联调环境的时间成本</span>
+      </div>
+
+      <div class="pillar-grid">
+        <div class="pillar">
+          <strong>1. 内网穿透与跨网联调（frp / SSH 隧道）</strong>
+          <p>熟练使用云端 <code>frps</code> + 本地 <code>frpc</code> 与端口映射打通内外网测试链路，方便本地服务秒级暴露给团队或 Webhook 回调联调。</p>
+        </div>
+        <div class="pillar">
+          <strong>2. HTTPS 反向代理与同源治理（Caddy）</strong>
+          <p>掌握多服务同域路径分发、SSE 长连接流式透传、TLS 证书与跨域/Mixed Content 同源排障，直接交付生产可用入口。</p>
+        </div>
+        <div class="pillar">
+          <strong>3. 全链路自建跨境网络与风控容灾</strong>
+          <p>具备从海外节点/协议部署、多线路中转与订阅维护，到客户端规则分流与纯净家宽链式落地的完整自建能力，直接适配出海业务网络需求。</p>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span>第 2 / 3 页 · 云端运维、网络架构与内网穿透实拍</span>
+      <span><strong>运维面板：</strong>https://101.201.108.202/static/server-panel.html</span>
+    </footer>
+  </section>
+
+  <!-- ================= PAGE 3 ================= -->
   <section class="page">
     <div>
       <div class="sec-head" style="margin-top:0;">
-        <h2>三、已上线真实产出案例（重点贴合出海与自动化工作流）</h2>
+        <h2>四、已上线真实产出案例（重点贴合出海与自动化工作流）</h2>
         <span>以下系统均已实际部署并长期/实时运行，拒绝“PPT 项目”</span>
       </div>
 
@@ -639,7 +787,7 @@
 
       <!-- Readiness Section -->
       <div class="sec-head" style="margin-top:14px;">
-        <h2>四、为什么能以极低学习成本直接胜任团队岗位</h2>
+        <h2>五、为什么能以极低学习成本直接胜任团队岗位</h2>
         <span>直接打消“带人成本高、学生只会理论、系统不可交接”顾虑</span>
       </div>
 
@@ -661,7 +809,7 @@
 
     <footer class="footer">
       <span><strong>备注：</strong>支持面试现场打开云端代码与工作台，现场修改 SOP 规则并按贵司真实出海商品跑通演示。</span>
-      <span>第 2 / 2 页</span>
+      <span>第 3 / 3 页</span>
     </footer>
   </section>
 

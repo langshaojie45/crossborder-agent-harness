@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import os
 import re
@@ -37,6 +38,11 @@ ALLOWED_SKILLS = {
         "title": "合规与溯源校验规则",
         "stage": "Stage 4 · Harness 确定性校验",
         "description": "后端拦截器实时读取的违禁词库与结构红线，保存后立即对下一次运行生效。",
+    },
+    "buyer-messaging-guard.md": {
+        "title": "站内信与买家沟通红线",
+        "stage": "客服与 B2B 询盘 Agent",
+        "description": "防止触发亚马逊买家消息封号红线（诱导删改差评、留五星好评、引导站外联系）。",
     },
 }
 
@@ -196,6 +202,48 @@ class ComplianceHarness:
     """Deterministic Python validator enforcing skills/compliance-guard.md."""
 
     @staticmethod
+    def audit_backend_keywords(text: str, max_bytes: int = 250) -> dict[str, Any]:
+        """Validate Amazon Search Terms byte limit (<=250 UTF-8 bytes), punctuation, and duplicate tokens."""
+        raw = str(text or "").strip()
+        byte_len = len(raw.encode("utf-8"))
+        has_punct = bool(re.search(r"[,;，；、]", raw))
+
+        raw_tokens = [t.strip() for t in re.split(r"[\s,;，；、]+", raw) if t.strip()]
+        seen_lower: set[str] = set()
+        duplicates: list[str] = []
+        unique_tokens: list[str] = []
+        for tok in raw_tokens:
+            tl = tok.lower()
+            if tl in seen_lower:
+                if tok not in duplicates:
+                    duplicates.append(tok)
+            else:
+                seen_lower.add(tl)
+                unique_tokens.append(tok)
+
+        cleaned_tokens: list[str] = []
+        running_bytes = 0
+        for tok in unique_tokens:
+            tb = len(tok.encode("utf-8"))
+            sep = 1 if cleaned_tokens else 0
+            if running_bytes + sep + tb <= max_bytes:
+                cleaned_tokens.append(tok)
+                running_bytes += sep + tb
+            else:
+                break
+        cleaned = " ".join(cleaned_tokens)
+        return {
+            "raw": raw,
+            "byte_len": byte_len,
+            "max_bytes": max_bytes,
+            "over_limit": byte_len > max_bytes,
+            "has_punctuation": has_punct,
+            "duplicates": duplicates,
+            "cleaned": cleaned,
+            "cleaned_bytes": len(cleaned.encode("utf-8")),
+        }
+
+    @staticmethod
     def validate(
         insight: dict[str, Any],
         listing: dict[str, Any],
@@ -321,7 +369,28 @@ class ComplianceHarness:
                         }
                     )
 
-        return {"passed": len(violations) == 0, "violations": violations, "rules_snapshot": rules}
+        # 3b. Backend search terms byte audit (Amazon 250 UTF-8 byte ceiling & punctuation waste)
+        kw_audit = ComplianceHarness.audit_backend_keywords(str(listing.get("backend_keywords", "")))
+        if kw_audit["over_limit"]:
+            violations.append(
+                {
+                    "rule": "后台检索词 250 字节超限 (Search Terms)",
+                    "field": "后台检索词 (backend_keywords)",
+                    "match": f"{kw_audit['byte_len']} bytes",
+                    "detail": f"当前检索词占 {kw_audit['byte_len']} UTF-8 字节，超过亚马逊 250 字节上限（超限部分会被系统整体忽略）。",
+                }
+            )
+        if kw_audit["has_punctuation"]:
+            violations.append(
+                {
+                    "rule": "后台检索词标点浪费字节",
+                    "field": "后台检索词 (backend_keywords)",
+                    "match": "含逗号/分号",
+                    "detail": "亚马逊后台 Search Terms 应使用空格分隔，逗号和分号会白白占用宝贵字节。",
+                }
+            )
+
+        return {"passed": len(violations) == 0, "violations": violations, "rules_snapshot": rules, "backend_keywords_audit": kw_audit}
 
 
 def _extract_json_object(raw_text: str) -> dict[str, Any]:
@@ -499,6 +568,64 @@ def normalize_reviews(reviews_text: str) -> list[dict[str, str]]:
     return normalized
 
 
+def compute_review_stats(reviews: list[dict[str, str]]) -> dict[str, Any]:
+    """Compute deterministic 1★-5★ distribution when star annotations are present."""
+    counts = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+    rated = 0
+    for r in reviews:
+        txt = str(r.get("text") or "")
+        m = re.match(r"^\s*([1-5])(?:\.0)?\s*(?:★|\*|星|stars?|/5)?\b", txt, re.IGNORECASE)
+        if not m:
+            m = re.search(r"([1-5])\s*★", txt)
+        if m:
+            star = int(m.group(1))
+            counts[star] += 1
+            rated += 1
+    total = len(reviews)
+    if rated == 0:
+        return {"total": total, "rated": 0, "avg_rating": None, "counts": counts}
+    avg = round(sum(s * c for s, c in counts.items()) / rated, 2)
+    pos = counts[4] + counts[5]
+    neu = counts[3]
+    neg = counts[1] + counts[2]
+    pos_pct = round(pos * 100 / rated)
+    neu_pct = round(neu * 100 / rated)
+    neg_pct = max(0, 100 - pos_pct - neu_pct)
+    return {
+        "total": total,
+        "rated": rated,
+        "avg_rating": avg,
+        "counts": counts,
+        "positive_pct": pos_pct,
+        "neutral_pct": neu_pct,
+        "negative_pct": neg_pct,
+    }
+
+
+def is_safe_public_url(url: str) -> bool:
+    """Block loopback, private, link-local, and non-HTTP(S) URLs to prevent SSRF."""
+    try:
+        parsed = urlparse((url or "").strip())
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+        host = parsed.hostname.strip().lower()
+        if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local") or host.endswith(".internal"):
+            return False
+        try:
+            ip = ipaddress.ip_address(host)
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        except ValueError:
+            # Domain name: resolve IPv4 check
+            for info in socket.getaddrinfo(host, None, socket.AF_INET):
+                addr = ipaddress.ip_address(info[4][0])
+                if addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_reserved or addr.is_multicast:
+                    return False
+        return True
+    except Exception:
+        return False
+
+
 async def fetch_url_excerpt(url: str) -> dict[str, Any]:
     """Attempt safe direct IPv4 HTML fetch for optional reference URL without blocking pipeline."""
     clean_url = (url or "").strip()
@@ -507,6 +634,8 @@ async def fetch_url_excerpt(url: str) -> dict[str, Any]:
     parsed = urlparse(clean_url)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         return {"attempted": True, "ok": False, "excerpt": "", "note": "URL 格式无效，已跳过抓取，继续使用文本输入。"}
+    if not is_safe_public_url(clean_url):
+        return {"attempted": True, "ok": False, "excerpt": "", "note": "安全策略拦截内网/保留地址，已跳过抓取，继续使用文本输入。"}
 
     try:
         connector = aiohttp.TCPConnector(family=socket.AF_INET)
@@ -597,6 +726,7 @@ async def run_pipeline_stream(
     reviews = normalize_reviews(reviews_text)
     if not reviews:
         raise ValueError("请至少输入 1 条竞品或买家评论用于分析。")
+    review_stats = compute_review_stats(reviews)
 
     valid_ids = {r["id"] for r in reviews}
     ordered_ids = [r["id"] for r in reviews]
@@ -660,6 +790,13 @@ async def run_pipeline_stream(
         temperature=0.25,
     )
     insight = _reconcile_insight_defaults(insight_raw, ordered_ids)
+    if review_stats.get("rated", 0) > 0:
+        insight["sentiment_breakdown"] = {
+            "positive_pct": review_stats["positive_pct"],
+            "neutral_pct": review_stats["neutral_pct"],
+            "negative_pct": review_stats["negative_pct"],
+        }
+    insight["review_stats"] = review_stats
     call_metrics.append(insight_meta)
 
     s2_ev = _record_trace(

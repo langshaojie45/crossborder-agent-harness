@@ -10,5 +10,6 @@ data/
 portfolio/pptx-gen/node_modules/
 portfolio/pptx-gen/package-lock.json
 portfolio/*preview*.png
+portfolio/full_p*.png
 portfolio/slide_*.png
 *.log

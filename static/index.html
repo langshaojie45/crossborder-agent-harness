@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>跨境出海工作台 · Agent Harness</title>
-  <link rel="stylesheet" href="static/styles.css?v=3">
+  <title>跨境出海全链路工作台 · Agent Harness</title>
+  <link rel="stylesheet" href="static/styles.css?v=4">
 </head>
 <body>
   <header class="topbar">
@@ -14,9 +14,11 @@
     </div>
 
     <nav class="main-nav" aria-label="主功能区">
-      <button class="nav-btn active" data-view="workspace">工作台</button>
-      <button class="nav-btn" data-view="skills">规则配置</button>
-      <button class="nav-btn" data-view="routing">模型与成本</button>
+      <button class="nav-btn active" data-view="workspace">单品选品与上架</button>
+      <button class="nav-btn" data-view="economics">利润与 ACoS 核算</button>
+      <button class="nav-btn" data-view="batch">批量 SKU 巡检</button>
+      <button class="nav-btn" data-view="cs">客服与 B2B 询盘</button>
+      <button class="nav-btn" data-view="settings">规则与模型</button>
     </nav>
 
     <div class="gateway-pill" id="gatewayStatus">
@@ -25,15 +27,15 @@
     </div>
   </header>
 
-  <!-- View 1: Minimalist 2-Zone Workspace -->
+  <!-- View 1: Single SKU Insight, Localization & Compliance -->
   <main class="view active" id="view-workspace">
     <div class="shell">
-      <!-- Left Calm Sidebar -->
       <aside class="sidebar">
         <div class="side-section">
-          <div class="side-label">演示商品</div>
+          <div class="side-label">实战样本</div>
           <div class="preset-list" id="presetRow"></div>
-          <button type="button" class="link-btn" id="openCustomBtn">+ 自定义商品与评论</button>
+          <button type="button" class="link-btn" id="openCustomBtn">+ 自定义 / 表格导入 / 抓链接</button>
+          <button type="button" class="link-btn subtle" id="jumpEconBtn">↳ 用当前商品算利润与 ACoS</button>
         </div>
 
         <div class="side-section">
@@ -55,14 +57,12 @@
         </div>
       </aside>
 
-      <!-- Right Pure White Canvas -->
       <section class="canvas">
         <div class="canvas-inner">
-          <!-- Canvas Header Row -->
           <div class="canvas-head">
             <div class="canvas-title-wrap">
               <h1 id="canvasProductTitle">跨境出海选品与合规上架工作台</h1>
-              <div class="canvas-meta" id="canvasMeta">选择左侧商品并启动流水线，自动产出洞察、合规文案与短视频脚本</div>
+              <div class="canvas-meta" id="canvasMeta">支持 CSV/XLSX 评论分层导入、商品链接抓取、250 字节后台词检测与合规拦截自愈</div>
             </div>
             <div class="canvas-actions hidden" id="canvasActions">
               <a class="btn ghost small" id="btnExportHtml" target="_blank" rel="noopener">HTML 报告</a>
@@ -72,7 +72,6 @@
             </div>
           </div>
 
-          <!-- Slim 1-Line 5-Step Progress Rail -->
           <div class="stepper" id="stepperRail" aria-label="流水线进度">
             <button type="button" class="step-item" data-stage="ingest" data-target-tab="insight">
               <span class="step-dot">1</span>
@@ -100,7 +99,6 @@
             </button>
           </div>
 
-          <!-- Clean Underline Tab Bar -->
           <div class="tab-bar">
             <button class="tab-btn active" data-tab="insight">选品洞察</button>
             <button class="tab-btn" data-tab="listing">上架文案与合规</button>
@@ -108,25 +106,21 @@
             <button class="tab-btn" data-tab="logs">执行日志</button>
           </div>
 
-          <!-- Tab 1: Insight -->
           <div class="tab-pane active" id="tab-insight">
-            <div class="empty-state" id="insightEmpty">点击左侧「启动 AI 流水线」生成海外买家痛点分析与改进建议。</div>
+            <div class="empty-state" id="insightEmpty">点击左侧「启动 AI 流水线」或导入买家评论表，自动生成带 [R#] 溯源的痛点洞察。</div>
             <div id="insightContent" class="hidden"></div>
           </div>
 
-          <!-- Tab 2: Listing & Compliance -->
           <div class="tab-pane" id="tab-listing">
-            <div class="empty-state" id="listingEmpty">运行完成后，将展示违禁词拦截对比与本地化上架详情页预览。</div>
+            <div class="empty-state" id="listingEmpty">运行完成后，将展示违禁词拦截对比、250 字节后台词检测与本土化详情页预览。</div>
             <div id="listingContent" class="hidden"></div>
           </div>
 
-          <!-- Tab 3: TikTok Script -->
           <div class="tab-pane" id="tab-social">
             <div class="empty-state" id="socialEmpty">运行完成后，将展示 TikTok 30 秒带货分镜脚本。</div>
             <div id="socialContent" class="hidden"></div>
           </div>
 
-          <!-- Tab 4: Execution Logs -->
           <div class="tab-pane" id="tab-logs">
             <div id="traceList" class="trace-list">
               <div class="empty-state">暂无本次执行轨迹。</div>
@@ -137,10 +131,244 @@
     </div>
   </main>
 
-  <!-- View 2: Skills -->
-  <main class="view" id="view-skills">
+  <!-- View 2: Unit Economics & Break-even ACoS Calculator -->
+  <main class="view" id="view-economics">
     <div class="subpage-wrap">
-      <div class="skills-grid">
+      <div class="sub-head">
+        <div>
+          <h2>跨境单品利润模型与盈亏平衡 ACoS 核算</h2>
+          <p class="muted" style="margin:2px 0 0;">精确纳入材积抛重、头程运费、关税/欧盟 VAT、平台佣金、FBA 尾程与退货折损，避免“出单越多亏得越狠”</p>
+        </div>
+        <button type="button" class="btn primary small" id="calcEconBtn">立即重算</button>
+      </div>
+
+      <div class="econ-grid">
+        <section class="panel-box">
+          <div class="form-stack">
+            <div class="field-row">
+              <label class="field">
+                <span>目标站点 / 币种</span>
+                <select id="econMarket">
+                  <option value="US">US 美国站 (USD $)</option>
+                  <option value="DE">DE 德国站 (EUR € · 含19% VAT)</option>
+                  <option value="UK">UK 英国站 (GBP £ · 含20% VAT)</option>
+                  <option value="JP">JP 日本站 (JPY ¥ · 含10%税)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>销售平台</span>
+                <select id="econPlatform">
+                  <option value="Amazon FBA">Amazon FBA (15% 佣金)</option>
+                  <option value="TikTok Shop">TikTok Shop (6% 佣金)</option>
+                  <option value="AliExpress">速卖通 AliExpress (8%)</option>
+                  <option value="Shopify 独立站">Shopify 独立站 (2.9%+$0.3)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="field-row">
+              <label class="field">
+                <span>前段售价 (目标币种)</span>
+                <input id="econPrice" type="number" step="0.01" value="39.99">
+              </label>
+              <label class="field">
+                <span>采购单价 (¥ RMB)</span>
+                <input id="econCostCny" type="number" step="0.1" value="46">
+              </label>
+            </div>
+
+            <div class="field-row">
+              <label class="field">
+                <span>包材/贴标人工 (¥ RMB)</span>
+                <input id="econPkgCny" type="number" step="0.5" value="4">
+              </label>
+              <label class="field">
+                <span>头程物流渠道</span>
+                <select id="econChannel">
+                  <option value="air_ddp">空派 DDP (¥38/kg · /6000)</option>
+                  <option value="sea_fast">快船海派 (¥16/kg · /6000)</option>
+                  <option value="express">商业快递 (¥58/kg · /5000)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="field-row">
+              <label class="field">
+                <span>单件实重 (kg)</span>
+                <input id="econWeightKg" type="number" step="0.01" value="0.78">
+              </label>
+              <label class="field">
+                <span>尾程派送费 FBA (目标币种)</span>
+                <input id="econFbaFee" type="number" step="0.05" value="6.45">
+              </label>
+            </div>
+
+            <div class="field-row-3">
+              <label class="field">
+                <span>箱规长 (cm)</span>
+                <input id="econLen" type="number" step="0.5" value="23">
+              </label>
+              <label class="field">
+                <span>宽 (cm)</span>
+                <input id="econWid" type="number" step="0.5" value="21">
+              </label>
+              <label class="field">
+                <span>高 (cm)</span>
+                <input id="econHei" type="number" step="0.5" value="15">
+              </label>
+            </div>
+
+            <div class="field-row">
+              <label class="field">
+                <span>预估退货率 (%)</span>
+                <input id="econReturnPct" type="number" step="0.5" value="6.5">
+              </label>
+              <label class="field">
+                <span>广告目标 ACoS (%)</span>
+                <input id="econAcosPct" type="number" step="0.5" value="16">
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section id="econOutput" class="econ-output">
+          <div class="empty-state">正在计算单位经济模型...</div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- View 3: Batch Multi-SKU Compliance Audit & Auto-Repair -->
+  <main class="view" id="view-batch">
+    <div class="subpage-wrap">
+      <div class="sub-head">
+        <div>
+          <h2>批量 SKU 上架合规巡检与 AI 自动修复</h2>
+          <p class="muted" style="margin:2px 0 0;">一次性扫描全店或选品表内多条 Listing 违禁词、标题字数、250 字节后台词及利润底线，支持一键导出整改表</p>
+        </div>
+        <div class="btn-row">
+          <a class="btn ghost small" href="api/batch/template.csv" download>⬇ 下载模板 CSV</a>
+          <button type="button" class="btn ghost small" id="loadBatchDemoBtn">加载 6 个演示 SKU</button>
+          <label class="btn ghost small" style="cursor:pointer;">
+            📄 上传 CSV / XLSX
+            <input id="batchFileInput" type="file" accept=".csv,.xlsx" class="hidden">
+          </label>
+        </div>
+      </div>
+
+      <div class="batch-toolbar">
+        <div class="batch-source-info" id="batchSourceInfo">当前未加载表格 · 可直接点击「加载 6 个演示 SKU」体验全店体检与自愈修复</div>
+        <div class="batch-controls">
+          <select id="batchModeSelect" style="width:auto;">
+            <option value="audit">⚡ 仅合规体检（0 成本秒出）</option>
+            <option value="repair" selected>🤖 体检 + AI 自动合规修复</option>
+          </select>
+          <button type="button" class="btn primary small" id="runBatchBtn">开始批量巡检</button>
+          <a class="btn teal small hidden" id="exportBatchCsvBtn" download>导出成品 CSV</a>
+        </div>
+      </div>
+
+      <div id="batchSummaryStrip" class="metric-strip hidden" style="margin-bottom:16px;"></div>
+
+      <div class="table-wrap panel-box" style="padding:0;">
+        <table class="data-table" id="batchTable">
+          <thead>
+            <tr>
+              <th>SKU / 品名</th>
+              <th>站点 / 渠道</th>
+              <th>初检结论</th>
+              <th>后台检索词 (<=250B)</th>
+              <th>参考利润 / 盈亏 ACoS</th>
+              <th>终检 / 修复动作</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="batchTbody">
+            <tr><td colspan="7" class="muted" style="text-align:center;padding:28px;">请加载演示 SKU 或上传 CSV/XLSX 商品表后点击「开始批量巡检」。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- View 4: Overseas CS / Review Recovery & B2B RFQ Email Agent -->
+  <main class="view" id="view-cs">
+    <div class="subpage-wrap">
+      <div class="sub-head">
+        <div>
+          <h2>海外买家客服、差评挽回与 B2B 询盘回复工作台</h2>
+          <p class="muted" style="margin:2px 0 0;">内置亚马逊 Buyer-Seller Messaging 红线守护（严防诱导改评/删评封号），自动产出地道外文邮件与中文译文</p>
+        </div>
+      </div>
+
+      <div class="cs-grid">
+        <section class="panel-box">
+          <div class="side-label" style="margin-bottom:6px;">一键填充真实场景样本</div>
+          <div id="csPresetBtns" class="cs-preset-row"></div>
+
+          <form id="csForm" class="form-stack" style="margin-top:12px;">
+            <div class="field-row">
+              <label class="field">
+                <span>业务场景</span>
+                <select id="csScenario">
+                  <option value="review_recovery">差评挽回（亚马逊站内信）</option>
+                  <option value="damage_refund">破损漏发售后与部分退款</option>
+                  <option value="shipping_delay">物流延误与清关安抚</option>
+                  <option value="b2b_rfq">B2B 外贸大宗询盘报价</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>目标语种 / 站点</span>
+                <select id="csMarket">
+                  <option value="US">美式英语 (US)</option>
+                  <option value="UK">英式英语 (UK)</option>
+                  <option value="DE">商务德语 (DE · Sie)</option>
+                  <option value="JP">商务敬语日语 (JP)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="field-row">
+              <label class="field">
+                <span>涉及产品名称</span>
+                <input id="csProduct" placeholder="例如：Wireless Cat Water Fountain 3.2L">
+              </label>
+              <label class="field">
+                <span>订单号 / 询盘编号</span>
+                <input id="csOrderId" placeholder="选填，例如 114-8923410-5521004">
+              </label>
+            </div>
+
+            <label class="field">
+              <span>买家评价 / 投诉 / B2B 询盘原文</span>
+              <textarea id="csCustomerMsg" rows="5" required placeholder="粘贴海外买家原话、差评或询盘邮件正文..."></textarea>
+            </label>
+
+            <label class="field">
+              <span>我方售后底线 / 报价条件</span>
+              <textarea id="csPolicyStance" rows="3" placeholder="例如：免费补寄新配件 / 提供部分退款 / B2B 报出 FOB 与 MOQ 阶梯价..."></textarea>
+            </label>
+
+            <button type="submit" class="btn primary full" id="csGenerateBtn">生成合规回复邮件</button>
+          </form>
+        </section>
+
+        <section id="csOutput" class="panel-box">
+          <div class="empty-state">选择左侧样本或粘贴买家来信，点击「生成合规回复邮件」即可输出外文正文、中文对照及平台政策风控体检。</div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- View 5: Settings (SOP Rules + Magpie Model Routing & Telemetry) -->
+  <main class="view" id="view-settings">
+    <div class="subpage-wrap">
+      <div class="tab-bar" style="margin-bottom:20px;">
+        <button class="tab-btn active" data-settings-tab="skills">SOP 规则与合规词库</button>
+        <button class="tab-btn" data-settings-tab="routing">Magpie 模型路由与成本明细</button>
+      </div>
+
+      <div id="settings-skills" class="skills-grid">
         <aside class="sub-side">
           <div class="side-label">SOP 规则文档</div>
           <p class="muted small-p">业务人员可直接编辑保存，无需改代码，下次运行立即生效。</p>
@@ -157,17 +385,12 @@
               <button type="button" class="btn primary small" id="saveSkillBtn">保存规则</button>
             </div>
           </div>
-          <textarea id="skillEditor" class="code-editor" rows="24" spellcheck="false"></textarea>
+          <textarea id="skillEditor" class="code-editor" rows="22" spellcheck="false"></textarea>
           <div class="save-msg" id="skillSaveMsg"></div>
         </section>
       </div>
-    </div>
-  </main>
 
-  <!-- View 3: Routing & Telemetry -->
-  <main class="view" id="view-routing">
-    <div class="subpage-wrap">
-      <div class="routing-grid">
+      <div id="settings-routing" class="routing-grid hidden">
         <section class="sub-side-wide">
           <div class="sub-head">
             <h2>Magpie 模型路由策略</h2>
@@ -204,12 +427,33 @@
     </div>
   </main>
 
-  <!-- Custom Product & Reviews Modal -->
+  <!-- Custom Product, Table Upload & URL Importer Modal -->
   <dialog id="customModal" class="modal modal-lg">
     <div class="modal-head">
-      <strong>自定义商品资料与海外评论</strong>
+      <strong>自定义商品资料 / 表格导入 / 链接抓取</strong>
       <button type="button" class="btn ghost small" id="closeCustomBtn">关闭</button>
     </div>
+
+    <div class="import-tools">
+      <div class="import-box">
+        <div class="import-label">1. 抓取海外商品页 URL（自动填卖点与评价）</div>
+        <div class="import-row">
+          <input id="referenceUrl" type="url" placeholder="https://...（独立站 / Shopify / 公开商品页）">
+          <button type="button" class="btn ghost small" id="fetchUrlBtn">抓取填充</button>
+        </div>
+      </div>
+      <div class="import-box">
+        <div class="import-label">2. 上传竞品评论 CSV / XLSX（支持卖家精灵 / Helium10 / 亚马逊导出表，自动按 1–5★ 分层抽取高价值样本）</div>
+        <div class="import-row">
+          <label class="btn ghost small" style="cursor:pointer;">
+            📂 选择评论表格 (.csv / .xlsx)
+            <input id="reviewsFileInput" type="file" accept=".csv,.xlsx" class="hidden">
+          </label>
+          <span class="muted" id="importStatusMsg">支持最大 5MB 表格</span>
+        </div>
+      </div>
+    </div>
+
     <form id="customForm" class="form-stack">
       <label class="field">
         <span>商品名称</span>
@@ -238,10 +482,6 @@
         <span>竞品海外评论样本（每行一条，自动绑定 [R#] 编号）</span>
         <textarea id="reviewsText" rows="7" required placeholder="[R1] 5★ ..."></textarea>
       </label>
-      <label class="field">
-        <span>参考商品页链接（选填）</span>
-        <input id="referenceUrl" type="url" placeholder="https://...（留空则直接分析上方评论样本）">
-      </label>
       <div class="modal-foot">
         <button type="button" class="btn ghost small" id="saveCustomOnlyBtn">仅保存</button>
         <button type="submit" class="btn primary small">保存并立即运行</button>
@@ -258,6 +498,15 @@
     <p id="evidenceBody" class="evidence-body"></p>
   </dialog>
 
-  <script src="static/app.js?v=3"></script>
+  <!-- Batch SKU Before/After Diff Modal -->
+  <dialog id="batchDetailDialog" class="modal modal-lg">
+    <div class="modal-head">
+      <strong id="batchDetailTitle">SKU 合规详情与对比</strong>
+      <button type="button" class="btn ghost small" id="closeBatchDetailBtn">关闭</button>
+    </div>
+    <div id="batchDetailBody"></div>
+  </dialog>
+
+  <script src="static/app.js?v=4"></script>
 </body>
 </html>

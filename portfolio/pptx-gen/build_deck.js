@@ -22,6 +22,8 @@ const IMG_WORKBENCH = path.join(ASSETS_DIR, "workbench_live.png");
 const IMG_DIFF = path.join(ASSETS_DIR, "workbench_diff.png");
 const IMG_AIDAILY = path.join(ASSETS_DIR, "ai_daily.png");
 const IMG_CREATOR = path.join(ASSETS_DIR, "creator_hub.png");
+const IMG_SERVER_PANEL = path.join(ASSETS_DIR, "server_panel.png");
+const IMG_NETWORK = path.join(ASSETS_DIR, "network_routing.png");
 
 const THEME = {
   name: "MaritimeEngineering",
@@ -324,11 +326,11 @@ async function main() {
     s.addNotes("左侧直接放自己真实的工作桌面截图，证明每天都在高频使用前沿 AI 工程与全栈开发工具，不是临时凑概念。");
   }
 
-  // ==================== SLIDE 3 (NEW): MAGPIE MULTI-AGENT & COST SAVINGS ====================
+  // ==================== SLIDE 3: MAGPIE MULTI-AGENT INTEGRATION ====================
   {
     const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "个人定位与工具体系" });
-    s.addText("多 Agent 统一接入与智能路由降本实拍", { placeholder: "title" });
-    s.addText("将 6 大 Coding Agent 统一接入本地与云端 Magpie 网关，实时观测配速、额度并智能省费 52%", {
+    s.addText("多 Agent 统一接入实拍：6 大工具挂载 40 路模型", { placeholder: "title" });
+    s.addText("通过 Magpie 统一接管 Claude Code、Codex、DeepSeek Harness 等主流工具，按场景秒切模型", {
       x: 0.55,
       y: 0.9,
       w: 8.9,
@@ -339,12 +341,12 @@ async function main() {
       margin: 0,
     });
 
-    // Left Top: Magpie Agent Integration Screenshot
+    // Full-width Framed Screenshot Card
     s.addShape(pres.ShapeType.roundRect, {
       x: 0.55,
-      y: 1.26,
-      w: 5.55,
-      h: 1.66,
+      y: 1.24,
+      w: 8.9,
+      h: 2.62,
       rectRadius: 0.06,
       fill: { color: C.background1 },
       line: { color: "CBD5E1", width: 1 },
@@ -352,19 +354,92 @@ async function main() {
     });
     s.addImage({
       path: IMG_MAGPIE_AGENTS,
-      x: 0.61,
-      y: 1.32,
-      w: 5.43,
-      h: 1.54,
-      sizing: { type: "contain", w: 5.43, h: 1.54 },
+      x: 0.63,
+      y: 1.31,
+      w: 8.74,
+      h: 2.48,
+      sizing: { type: "contain", w: 8.74, h: 2.48 },
     });
 
-    // Left Bottom: Magpie Usage & Savings Screenshot
+    // Bottom 3 Insight Cards
+    const agentCards = [
+      {
+        title: "6 大 Agent 统一接管",
+        desc: "Claude Code、Codex、DeepSeek Harness、ZCode、Orca 与 Antigravity CLI 统一走 Magpie 网关入口。",
+        bg: THEME.colors.lt2,
+        titleColor: C.dk2,
+      },
+      {
+        title: "40 路模型按场景秒切",
+        desc: "编码、长上下文与复杂推理按需切换 GLM / Gemini / DeepSeek / Claude 档位，不绑死单一厂商。",
+        bg: THEME.colors.accent4,
+        titleColor: THEME.colors.accent2,
+      },
+      {
+        title: "本地与云端无缝复用",
+        desc: "开发机与云服务器共用 OpenAI 兼容协议与路由策略，新业务项目接入几乎零改造成本。",
+        bg: THEME.colors.lt2,
+        titleColor: C.dk2,
+      },
+    ];
+    agentCards.forEach((ac, idx) => {
+      const ax = 0.55 + idx * 3.03;
+      s.addShape(pres.ShapeType.roundRect, {
+        x: ax,
+        y: 3.98,
+        w: 2.84,
+        h: 1.1,
+        rectRadius: 0.06,
+        fill: { color: ac.bg },
+        shadow: softShadow(),
+      });
+      s.addText(ac.title, {
+        x: ax + 0.14,
+        y: 4.08,
+        w: 2.56,
+        h: 0.28,
+        fontSize: 12.5,
+        bold: true,
+        color: ac.titleColor,
+        isTextBox: true,
+        margin: 0,
+      });
+      s.addText(ac.desc, {
+        x: ax + 0.14,
+        y: 4.39,
+        w: 2.56,
+        h: 0.6,
+        fontSize: 10.2,
+        color: C.dk1,
+        isTextBox: true,
+        margin: 0,
+      });
+    });
+
+    s.addNotes("全幅高清展示 Magpie 统一接管 6 大主流 Coding Agent 与 40 路模型的实拍图，底部 3 张卡片概括统一接入与可迁移性。");
+  }
+
+  // ==================== SLIDE 4: MAGPIE USAGE & COST SAVINGS ====================
+  {
+    const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "个人定位与工具体系" });
+    s.addText("多模型用量观测与智能路由降本实拍（省费 52%）", { placeholder: "title" });
+    s.addText("实时追踪多供应商配速与额度趋势，近 30 天通过快/强模型分流智能省费 ¥236.74", {
+      x: 0.55,
+      y: 0.9,
+      w: 8.9,
+      h: 0.28,
+      fontSize: 12.5,
+      color: C.accent6,
+      isTextBox: true,
+      margin: 0,
+    });
+
+    // Left Large Framed Screenshot Card
     s.addShape(pres.ShapeType.roundRect, {
       x: 0.55,
-      y: 3.04,
-      w: 5.55,
-      h: 2.02,
+      y: 1.24,
+      w: 6.42,
+      h: 3.68,
       rectRadius: 0.06,
       fill: { color: C.background1 },
       line: { color: "CBD5E1", width: 1 },
@@ -372,83 +447,83 @@ async function main() {
     });
     s.addImage({
       path: IMG_MAGPIE_USAGE,
-      x: 0.61,
-      y: 3.1,
-      w: 5.43,
-      h: 1.9,
-      sizing: { type: "contain", w: 5.43, h: 1.9 },
+      x: 0.62,
+      y: 1.38,
+      w: 6.28,
+      h: 3.38,
+      sizing: { type: "contain", w: 6.28, h: 3.38 },
     });
 
-    // Right: 3 Value Cards
-    const cards = [
+    // Right 3 Stacked KPI Cards
+    const usageCards = [
       {
-        num: "6 大 Agent · 40 模型",
-        sub: "统一接口接管与秒级切换",
-        desc: "Claude Code、Codex、DeepSeek Harness、ZCode、Orca 与 Antigravity CLI 统一挂载到 Magpie，按场景秒切模型。",
-        bg: THEME.colors.lt2,
-        numColor: THEME.colors.accent1,
-      },
-      {
-        num: "少花 52%（省 ¥236.74）",
-        sub: "近 30 天智能路由实测省费",
-        desc: "不拿最贵模型跑简单步骤：常规编码与初筛走快模型，高难推理走 Pro，自带企业级 API 成本控制意识。",
+        num: "少花 52%",
+        sub: "近 30 天省 ¥236.74",
+        desc: "常规清洗与起草走低价快模型，高难推理走 Pro，自带企业级控本意识。",
         bg: THEME.colors.accent4,
         numColor: THEME.colors.accent2,
       },
       {
-        num: "配速与额度全观测",
-        sub: "5 小时 / 7 天滑动窗口预警",
-        desc: "实时监控各模型供应商余额与速率趋势，自动切换备用通道，确保自动化流水线不中途断流。",
+        num: "5h / 7d 监控",
+        sub: "多供应商滑动窗口",
+        desc: "实时观测 DeepSeek、ChatGPT、Gemini、BigModel 与积分余额配速。",
+        bg: THEME.colors.lt2,
+        numColor: THEME.colors.accent1,
+      },
+      {
+        num: "容灾防断流",
+        sub: "触顶自动切换通道",
+        desc: "额度接近上限自动切换备用账号或重置策略，保障流水线持续运行。",
         bg: THEME.colors.lt2,
         numColor: THEME.colors.accent1,
       },
     ];
-    cards.forEach((c, idx) => {
-      const cy = 1.26 + idx * 1.29;
+    usageCards.forEach((uc, idx) => {
+      const uy = 1.24 + idx * 1.27;
       s.addShape(pres.ShapeType.roundRect, {
-        x: 6.28,
-        y: cy,
-        w: 3.17,
-        h: 1.18,
+        x: 7.13,
+        y: uy,
+        w: 2.32,
+        h: 1.14,
         rectRadius: 0.06,
-        fill: { color: c.bg },
+        fill: { color: uc.bg },
         shadow: softShadow(),
       });
-      s.addText(c.num, {
-        x: 6.42,
-        y: cy + 0.1,
-        w: 2.89,
-        h: 0.3,
-        fontSize: 15,
+      s.addText(uc.num, {
+        x: 7.25,
+        y: uy + 0.08,
+        w: 2.08,
+        h: 0.28,
+        fontSize: 15.5,
         bold: true,
-        color: c.numColor,
+        color: uc.numColor,
         isTextBox: true,
         margin: 0,
       });
-      s.addText(c.sub, {
-        x: 6.42,
-        y: cy + 0.41,
-        w: 2.89,
-        h: 0.22,
-        fontSize: 10.5,
+      s.addText(uc.sub, {
+        x: 7.25,
+        y: uy + 0.37,
+        w: 2.08,
+        h: 0.2,
+        fontSize: 10.2,
         bold: true,
         color: C.dk2,
         isTextBox: true,
         margin: 0,
       });
-      s.addText(c.desc, {
-        x: 6.42,
-        y: cy + 0.65,
-        w: 2.89,
-        h: 0.46,
-        fontSize: 9.8,
+      s.addText(uc.desc, {
+        x: 7.25,
+        y: uy + 0.59,
+        w: 2.08,
+        h: 0.48,
+        fontSize: 9.2,
         color: C.dk1,
         isTextBox: true,
         margin: 0,
       });
     });
 
-    s.addNotes("这一页直接展示你平时怎么管理 6 个 Coding Agent 和多路模型用量：智能路由实打实省了 52%（¥236.74），最能打动关注成本的企业老板。");
+    s.addNotes("单独一页大图展示 Magpie 用量与省费面板（智能路由已省 ¥236.74，少花 52%），数字和曲线全部清晰可读。");
   }
 
   // ==================== SLIDE 4: VIBE CODING + GITHUB PROOF ====================
@@ -641,6 +716,206 @@ async function main() {
     });
 
     s.addNotes("说明所有项目不是本机跑一下，而是统一部署在个人阿里云服务器上协同运行。");
+  }
+
+  // ==================== SLIDE 7: SERVER OPS MONITOR & FRP ====================
+  {
+    const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "个人定位与工具体系" });
+    s.addText("云端 7×24 运维监控与自建内网穿透实拍", { placeholder: "title" });
+    s.addText("阿里云 ECS 生产主机实时可观测面板（101.201.108.202/static/server-panel.html）", {
+      x: 0.55,
+      y: 0.9,
+      w: 8.9,
+      h: 0.28,
+      fontSize: 12.2,
+      color: C.accent6,
+      isTextBox: true,
+      margin: 0,
+    });
+
+    // Left Large Framed Server Panel Screenshot
+    s.addShape(pres.ShapeType.roundRect, {
+      x: 0.55,
+      y: 1.22,
+      w: 6.1,
+      h: 3.86,
+      rectRadius: 0.06,
+      fill: { color: C.background1 },
+      line: { color: "CBD5E1", width: 1 },
+      shadow: softShadow(),
+    });
+    s.addImage({
+      path: IMG_SERVER_PANEL,
+      x: 0.63,
+      y: 1.3,
+      w: 5.94,
+      h: 3.7,
+      sizing: { type: "contain", w: 5.94, h: 3.7 },
+    });
+
+    // Right 3 Stacked Cards
+    const opsCards = [
+      {
+        title: "32 天+ 稳定运行",
+        sub: "7 Docker 容器 + 9 项服务",
+        desc: "实时监控 CPU、内存、磁盘与 14 天趋势，支持令牌鉴权远程查日志与重启。",
+        bg: THEME.colors.lt2,
+        titleColor: THEME.colors.accent1,
+      },
+      {
+        title: "Caddy 自动 HTTPS",
+        sub: "SSE 透传与同源排障",
+        desc: "自动签发短生命周期 TLS 证书，亲手定位并解决 HTTPS 混合内容拦截。",
+        bg: THEME.colors.accent4,
+        titleColor: THEME.colors.accent2,
+      },
+      {
+        title: "自建 frps 内网穿透",
+        sub: "7000/8088 端口互联",
+        desc: "配合本地 frpc 打通内网服务与公网联调，叠加 fail2ban SSH 防爆破。",
+        bg: THEME.colors.lt2,
+        titleColor: THEME.colors.accent1,
+      },
+    ];
+    opsCards.forEach((oc, idx) => {
+      const oy = 1.22 + idx * 1.33;
+      s.addShape(pres.ShapeType.roundRect, {
+        x: 6.82,
+        y: oy,
+        w: 2.63,
+        h: 1.2,
+        rectRadius: 0.06,
+        fill: { color: oc.bg },
+        shadow: softShadow(),
+      });
+      s.addText(oc.title, {
+        x: 6.95,
+        y: oy + 0.1,
+        w: 2.37,
+        h: 0.28,
+        fontSize: 13.5,
+        bold: true,
+        color: oc.titleColor,
+        isTextBox: true,
+        margin: 0,
+      });
+      s.addText(oc.sub, {
+        x: 6.95,
+        y: oy + 0.39,
+        w: 2.37,
+        h: 0.2,
+        fontSize: 10.2,
+        bold: true,
+        color: C.dk2,
+        isTextBox: true,
+        margin: 0,
+      });
+      s.addText(oc.desc, {
+        x: 6.95,
+        y: oy + 0.62,
+        w: 2.37,
+        h: 0.5,
+        fontSize: 9.4,
+        color: C.dk1,
+        isTextBox: true,
+        margin: 0,
+      });
+    });
+
+    s.addNotes("单独一页大图展示阿里云 ECS 2x Retina 运维监控面板：7 个 Docker 容器、14 天资源趋势、Caddy HTTPS 反代排障与自建 frps 内网穿透。");
+  }
+
+  // ==================== SLIDE 8: SELF-BUILT CROSSBORDER NETWORK ====================
+  {
+    const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "个人定位与工具体系" });
+    s.addText("全链路自建跨境网络：规则分流与链式落地实拍", { placeholder: "title" });
+    s.addText("独立部署海外服务端节点、多线路中转与自定义订阅规则，保障海外 AI 与出海业务高可用", {
+      x: 0.55,
+      y: 0.9,
+      w: 8.9,
+      h: 0.28,
+      fontSize: 12.2,
+      color: C.accent6,
+      isTextBox: true,
+      margin: 0,
+    });
+
+    // Left Large Framed Clash Verge Screenshot
+    s.addShape(pres.ShapeType.roundRect, {
+      x: 0.55,
+      y: 1.22,
+      w: 5.0,
+      h: 3.86,
+      rectRadius: 0.06,
+      fill: { color: C.background1 },
+      line: { color: "CBD5E1", width: 1 },
+      shadow: softShadow(),
+    });
+    s.addImage({
+      path: IMG_NETWORK,
+      x: 0.63,
+      y: 1.3,
+      w: 4.84,
+      h: 3.7,
+      sizing: { type: "contain", w: 4.84, h: 3.7 },
+    });
+
+    // Right 3 Stacked Cards
+    const netCards = [
+      {
+        title: "服务端到客户端全链路自建",
+        desc: "并非套用现成第三方订阅，而是独立完成海外节点与协议服务端部署（Trojan / UDP）、多线路中转与自定义订阅规则维护。",
+        bg: THEME.colors.lt2,
+        titleColor: THEME.colors.accent1,
+      },
+      {
+        title: "多策略组精细规则分流",
+        desc: "采用规则模式按域名拆分 AI-Chain、Gemini-US、US-Exit 等专属策略组，既保障海外 AI 与跨境平台连通，又不干扰国内及内网服务。",
+        bg: THEME.colors.accent4,
+        titleColor: THEME.colors.accent2,
+      },
+      {
+        title: "URLTest 择优 + 家宽 Fallback 容灾",
+        desc: "主线路走低延迟 IEPL 专线（214–225ms 自动测速择优），风控或波动时通过链式代理自动切换纯净美国住宅/家宽落地出口，确保流水线不断流。",
+        bg: THEME.colors.lt2,
+        titleColor: THEME.colors.accent1,
+      },
+    ];
+    netCards.forEach((nc, idx) => {
+      const ny = 1.22 + idx * 1.33;
+      s.addShape(pres.ShapeType.roundRect, {
+        x: 5.73,
+        y: ny,
+        w: 3.72,
+        h: 1.2,
+        rectRadius: 0.06,
+        fill: { color: nc.bg },
+        shadow: softShadow(),
+      });
+      s.addText(nc.title, {
+        x: 5.88,
+        y: ny + 0.12,
+        w: 3.42,
+        h: 0.26,
+        fontSize: 12.2,
+        bold: true,
+        color: nc.titleColor,
+        isTextBox: true,
+        margin: 0,
+      });
+      s.addText(nc.desc, {
+        x: 5.88,
+        y: ny + 0.42,
+        w: 3.42,
+        h: 0.68,
+        fontSize: 9.8,
+        color: C.dk1,
+        isTextBox: true,
+        margin: 0,
+      });
+    });
+
+    s.addNotes("单独一页大图展示全链路自建跨境网络：海外服务端节点（Trojan/UDP）、多线路中转订阅规则、AI-Chain/Gemini-US 规则分流以及家宽 Fallback 链式容灾。");
   }
 
   pres.addSection({ title: "核心线上项目实战" });
@@ -988,7 +1263,7 @@ async function main() {
 
   await pres.writeFile({ fileName: OUT_PPTX });
   await applyTheme(OUT_PPTX, THEME);
-  console.log("8-slide PPTX generated & themed:", OUT_PPTX);
+  console.log("12-slide PPTX generated & themed:", OUT_PPTX);
 }
 
 main().catch((err) => {
