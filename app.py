@@ -645,6 +645,7 @@ async def api_homedecor_matrix(body: HomeDecorMatrixBody) -> dict[str, Any]:
             "title": body.raw_title,
             "bullets": body.raw_bullets,
             "backend_keywords": body.raw_keywords,
+            "variant_rows": matrix["rows"],
         })
         return {"ok": True, **matrix, "compliance": compliance}
     except Exception as exc:

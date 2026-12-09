@@ -611,20 +611,39 @@ textarea { resize: vertical; }
 }
 
 /* ---------------- Home-Decor Multi-Variant Assistant ---------------- */
+.hd-export-warning {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--amber);
+  border-radius: 8px;
+  background: var(--amber-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+#view-homedecor .canvas-inner { max-width: 1320px; }
+.hd-matrix-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.hd-cell-field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
+.hd-cell-field + .hd-cell-field { margin-top: 5px; }
+.hd-dimensions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; min-width: 126px; }
+.hd-dimensions .hd-cell-field { margin-top: 0; }
 .hd-inline-input {
-  padding: 4px 7px;
-  font-size: 12px;
-  font-family: var(--mono);
+  width: 100%;
+  min-width: 0;
+  padding: 4px 5px;
+  font: 12px var(--mono);
   border: 1px solid var(--border);
   border-radius: 5px;
-  min-width: 112px;
 }
 .hd-inline-input:focus { border-color: var(--teal); background: #F6FBFA; }
-.hd-subval { font-size: 11.5px; color: var(--muted); font-family: var(--mono); margin-top: 3px; }
-.hd-warn-list { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.hd-subval { font-size: 11.5px; color: var(--muted); font-family: var(--mono); margin-top: 4px; }
+.hd-warn-list { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 120px; }
 .hd-warn-list .pill-tag { white-space: normal; line-height: 1.38; text-align: left; border-radius: 6px; padding: 3px 8px; }
-#hdMatrixTable td:first-child { white-space: nowrap; }
-#hdMatrixTable th:first-child { white-space: nowrap; }
+.hd-row-actions { display: flex; flex-direction: column; align-items: start; gap: 4px; white-space: nowrap; }
+#hdMatrixTable { min-width: 960px; }
+#hdMatrixTable th:first-child { width: 190px; }
+#hdMatrixTable th:nth-child(2) { width: 150px; }
+#hdMatrixTable th:nth-child(4), #hdMatrixTable th:nth-child(5) { width: 92px; }
+#hdMatrixTable td { vertical-align: top; }
 .hd-cat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .hd-cat-card { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
 .hd-cat-title { font-size: 12px; font-weight: 700; color: var(--navy); margin-bottom: 6px; display: flex; justify-content: space-between; }

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>家居软装多变体 SKU 建档与合规排雷助手 · 跨境全链路工作台</title>
-  <link rel="stylesheet" href="static/styles.css?v=5">
+  <link rel="stylesheet" href="static/styles.css?v=6">
 </head>
 <body>
   <header class="topbar">
@@ -93,6 +93,8 @@
             </div>
           </div>
 
+          <div id="hdExportWarning" class="hd-export-warning hidden" role="status"></div>
+
           <div class="tab-bar">
             <button class="tab-btn active" data-hd-tab="matrix">① SKU 变体与尺寸重量核对</button>
             <button class="tab-btn" data-hd-tab="copy">② 侵权/违禁词排雷 &amp; 文案润色</button>
@@ -102,6 +104,11 @@
           <!-- HD Tab 1: Parent-Child SKU Matrix & Dimension/Weight/FBA Audit -->
           <div class="tab-pane active" id="hdtab-matrix">
             <div id="hdSummaryStrip" class="metric-strip"></div>
+            <div class="hd-matrix-controls">
+              <button type="button" class="btn ghost small" id="hdAddSkuBtn">+ 新增 SKU 行</button>
+              <button type="button" class="btn ghost small" id="hdRecalcBtn">重新体检计算</button>
+              <span class="muted" id="hdMatrixStatus" role="status"></span>
+            </div>
             <div class="table-wrap panel-box" style="padding:0;">
               <table class="data-table" id="hdMatrixTable">
                 <thead>
@@ -109,9 +116,11 @@
                     <th>SKU 编码 / 层级</th>
                     <th>颜色 / 尺寸变体</th>
                     <th>包装尺寸 (cm → inch)</th>
-                    <th>单件重 (kg → lb / 抛重)</th>
+                    <th>重量 (kg → lb)</th>
+                    <th>售价 / 采购成本</th>
                     <th>Amazon FBA 分段</th>
                     <th>异常核验结果</th>
+                    <th>操作</th>
                   </tr>
                 </thead>
                 <tbody id="hdMatrixTbody"></tbody>
@@ -276,6 +285,10 @@
       <div class="econ-grid">
         <section class="panel-box">
           <div class="form-stack">
+            <label class="field">
+              <span>商品名称</span>
+              <input id="econProductName" type="text">
+            </label>
             <div class="field-row">
               <label class="field">
                 <span>目标站点 / 币种</span>
@@ -325,12 +338,12 @@
 
             <div class="field-row">
               <label class="field">
-                <span>单件实重 (kg)</span>
-                <input id="econWeightKg" type="number" step="0.01" value="0.78">
+                <span>单件实重 (g)</span>
+                <input id="econWeightGrams" type="number" step="any" min="0" value="780">
               </label>
               <label class="field">
                 <span>尾程派送费 FBA (目标币种)</span>
-                <input id="econFbaFee" type="number" step="0.05" value="6.45">
+                <input id="econFbaFee" type="number" step="any" min="0" value="6.45" placeholder="留空按计费重估算">
               </label>
             </div>
 
@@ -634,6 +647,6 @@
     <div id="batchDetailBody"></div>
   </dialog>
 
-  <script src="static/app.js?v=5"></script>
+  <script src="static/app.js?v=6"></script>
 </body>
 </html>

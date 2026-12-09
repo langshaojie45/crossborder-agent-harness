@@ -6,6 +6,7 @@ import base64
 import csv
 import io
 import json
+import math
 import re
 import struct
 import time
@@ -168,7 +169,8 @@ def parse_dimension_string(raw: str) -> tuple[float | None, float | None, float 
     l_v, w_v, h_v = nums[0], nums[1], nums[2]
     if is_inch:
         l_v, w_v, h_v = l_v / CM_TO_INCH, w_v / CM_TO_INCH, h_v / CM_TO_INCH
-    return round(l_v, 1), round(w_v, 1), round(h_v, 1), []
+    warnings = ["包装长宽高必须为有效正数"] if min(l_v, w_v, h_v) <= 0 else []
+    return round(l_v, 1), round(w_v, 1), round(h_v, 1), warnings
 
 
 def parse_weight_string(raw: Any) -> tuple[float | None, list[str], float | None]:
@@ -176,12 +178,12 @@ def parse_weight_string(raw: Any) -> tuple[float | None, list[str], float | None
     s = str(raw or "").strip().lower()
     if not s:
         return None, ["缺少重量数据"], None
-    m = re.search(r"\d+(?:\.\d+)?", s)
+    m = re.search(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?", s)
     if not m:
         return None, [f"重量格式无法识别: {raw}"], None
     val = float(m.group(0))
-    if val <= 0:
-        return None, ["重量不能为 0"], None
+    if not math.isfinite(val) or val <= 0:
+        return None, ["重量必须为有效正数"], None
 
     warnings: list[str] = []
     suggested: float | None = None
@@ -235,11 +237,32 @@ def classify_fba_us_tier(l_cm: float | None, w_cm: float | None, h_cm: float | N
     return "Oversize (大件运费跳档)", True, [f"触发 Amazon Oversize（{'，'.join(reasons)}），建议真空/对折压缩包装以免尾程翻倍"]
 
 
+def _audit_dimensions(row: dict[str, Any]) -> tuple[float | None, float | None, float | None, list[str]]:
+    fields = ("length_cm", "width_cm", "height_cm")
+    if not any(field in row for field in fields):
+        return parse_dimension_string(str(row.get("pkg_dims") or ""))
+
+    dimensions = []
+    warnings = []
+    for field, label in zip(fields, ("长", "宽", "高")):
+        try:
+            value = float(row.get(field) or 0)
+        except (TypeError, ValueError, OverflowError):
+            value = 0
+        if not math.isfinite(value) or value <= 0:
+            warnings.append(f"包装{label}必须为有效正数")
+            value = None
+        dimensions.append(value)
+    length, width, height = dimensions
+    return length, width, height, warnings
+
+
 def audit_sku_matrix(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Audit factory/variant SKU rows for metrics, imperial conversions, volumetric traps, duplicates & FBA tier."""
     audited: list[dict[str, Any]] = []
     seen_skus: set[str] = set()
     anomaly_count = 0
+    shipping_anomaly_count = 0
     oversize_count = 0
     child_count = 0
     parent_count = 0
@@ -286,18 +309,20 @@ def audit_sku_matrix(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if not str(row.get("size") or "").strip():
             warnings.append("缺失尺寸属性 (Size)")
 
-        l_cm, w_cm, h_cm, dim_w = parse_dimension_string(str(row.get("pkg_dims") or ""))
-        warnings.extend(dim_w)
+        l_cm, w_cm, h_cm, dim_w = _audit_dimensions(row)
         kg, wt_w, suggested_kg = parse_weight_string(row.get("weight"))
-        warnings.extend(wt_w)
+        shipping_warnings = dim_w + wt_w
 
         dim_kg = round((l_cm * w_cm * h_cm) / 6000.0, 3) if (l_cm and w_cm and h_cm) else None
         is_volumetric = bool(dim_kg and kg and dim_kg > kg * 1.25)
-        if is_volumetric and not any("小数点" in x for x in warnings):
-            warnings.append(f"轻抛警告：体积重 {dim_kg}kg > 实重 {kg}kg（头程按 {dim_kg}kg 计费）")
+        if is_volumetric and not any("小数点" in x for x in wt_w):
+            shipping_warnings.append(f"轻抛警告：体积重 {dim_kg}kg > 实重 {kg}kg（头程按 {dim_kg}kg 计费）")
 
         fba_tier, is_oversize, fba_notes = classify_fba_us_tier(l_cm, w_cm, h_cm, kg)
-        warnings.extend(fba_notes)
+        shipping_warnings.extend(fba_notes)
+        warnings.extend(shipping_warnings)
+        if shipping_warnings:
+            shipping_anomaly_count += 1
         if is_oversize:
             oversize_count += 1
 
@@ -332,6 +357,7 @@ def audit_sku_matrix(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "parent_count": parent_count,
             "child_count": child_count,
             "anomaly_count": anomaly_count,
+            "shipping_anomaly_count": shipping_anomaly_count,
             "oversize_count": oversize_count,
         },
     }
@@ -418,6 +444,12 @@ def scan_home_decor_compliance(fields: dict[str, Any], skill_markdown: str | Non
     ]
     for i, b in enumerate(fields.get("bullets") or [], 1):
         scan_targets.append((f"五点 #{i}", str(b)))
+
+    for row in fields.get("variant_rows") or []:
+        if row["parent_child"] == "Child":
+            label = f"变体 #{row['index'] + 1} {row['sku']}"
+            scan_targets.append((f"{label} · 颜色", str(row.get("color") or "")))
+            scan_targets.append((f"{label} · 尺寸", str(row.get("size") or "")))
 
     hits: list[dict[str, str]] = []
     seen_pairs: set[tuple[str, str]] = set()
@@ -722,6 +754,7 @@ def parse_home_decor_upload(filename: str, raw_bytes: bytes) -> list[dict[str, A
 
     out: list[dict[str, Any]] = []
     for idx, r in enumerate(rows[:60], 1):
+        cost = _to_float(r.get(c_co, "") if c_co else "", float("nan"))
         out.append({
             "sku": (r.get(c_sku, "") if c_sku else "") or f"HD-IMP-{idx:02d}",
             "parent_child": (r.get(c_pc, "") if c_pc else ""),
@@ -731,7 +764,7 @@ def parse_home_decor_upload(filename: str, raw_bytes: bytes) -> list[dict[str, A
             "pkg_dims": (r.get(c_dim, "") if c_dim else ""),
             "weight": (r.get(c_wt, "") if c_wt else ""),
             "price": _to_float(r.get(c_pr, "") if c_pr else "", 0.0) or "",
-            "cost_cny": _to_float(r.get(c_co, "") if c_co else "", 0.0) or "",
+            "cost_cny": cost if math.isfinite(cost) else "",
             "notes": (r.get(c_nt, "") if c_nt else ""),
         })
     if not out:

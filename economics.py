@@ -82,9 +82,9 @@ def calculate_unit_economics(payload: dict[str, Any]) -> dict[str, Any]:
         fx_rate = m_cfg["fx_to_cny"]
 
     price = max(0.01, float(payload.get("selling_price") or 39.99))
-    cost_cny = max(0.0, float(payload.get("cost_cny") or 38.0))
-    packaging_cny = max(0.0, float(payload.get("packaging_cny") or 3.5))
-    actual_kg = max(0.01, float(payload.get("weight_kg") or 0.65))
+    cost_cny = max(0.0, float(payload["cost_cny"] if payload.get("cost_cny") is not None else 38.0))
+    packaging_cny = max(0.0, float(payload["packaging_cny"] if payload.get("packaging_cny") is not None else 3.5))
+    actual_kg = max(0.001, float(payload.get("weight_kg") or 0.65))
 
     length_cm = max(0.0, float(payload.get("length_cm") or 24.0))
     width_cm = max(0.0, float(payload.get("width_cm") or 18.0))
@@ -237,6 +237,8 @@ def calculate_unit_economics(payload: dict[str, Any]) -> dict[str, Any]:
         "is_volumetric": dim_kg > actual_kg * 1.05,
         "landed_cost_cny": round(landed_cost_cny, 2),
         "first_mile_cny": round(first_mile_cny, 2),
+        "profit_before_ads_foreign": round(res["profit_before_ads"], 2),
+        "fba_fee": round(fba_fee, 2),
         "net_profit_foreign": round(res["net_profit"], 2),
         "net_profit_cny": round(res["net_profit_cny"], 2),
         "net_margin_pct": margin_pct,

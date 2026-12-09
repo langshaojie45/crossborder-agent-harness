@@ -21,7 +21,10 @@ const state = {
   hdActivePresetId: "",
   hdRows: [],
   hdMatrixResult: null,
+  hdAuditRevision: 0,
+  hdAuditTimer: null,
   hdPolishResult: null,
+  hdPolishSource: "",
   hdImages: [],
   hdBusy: false,
 };
@@ -244,13 +247,14 @@ function stopTimer() {
 function applyPresetEconomics(preset) {
   const ec = preset && preset.economics;
   if (!ec) return;
+  document.getElementById("econProductName").value = preset.product_name || "";
   document.getElementById("econMarket").value = ec.market || "US";
   document.getElementById("econPlatform").value = ec.platform || "Amazon FBA";
   document.getElementById("econPrice").value = ec.selling_price ?? 39.99;
   document.getElementById("econCostCny").value = ec.cost_cny ?? 46;
   document.getElementById("econPkgCny").value = ec.packaging_cny ?? 4;
   document.getElementById("econChannel").value = ec.shipping_channel || "air_ddp";
-  document.getElementById("econWeightKg").value = ec.weight_kg ?? 0.65;
+  document.getElementById("econWeightGrams").value = Math.round((ec.weight_kg ?? 0.65) * 1000);
   document.getElementById("econFbaFee").value = ec.fba_fee ?? 5.5;
   document.getElementById("econLen").value = ec.length_cm ?? 22;
   document.getElementById("econWid").value = ec.width_cm ?? 16;
@@ -259,7 +263,7 @@ function applyPresetEconomics(preset) {
   document.getElementById("econAcosPct").value = ec.acos_pct ?? 15;
 }
 
-function applyPreset(preset) {
+function applyPreset(preset, updateEconomics = true) {
   state.activePresetId = preset.id;
   document.querySelectorAll(".preset-item").forEach((b) => b.classList.toggle("active", b.dataset.id === preset.id));
   document.getElementById("productName").value = preset.product_name;
@@ -268,7 +272,7 @@ function applyPreset(preset) {
   document.getElementById("sellingPoints").value = preset.selling_points;
   document.getElementById("reviewsText").value = preset.reviews_text;
   document.getElementById("referenceUrl").value = preset.reference_url || "";
-  applyPresetEconomics(preset);
+  if (updateEconomics) applyPresetEconomics(preset);
 }
 
 async function loadPresets() {
@@ -294,7 +298,9 @@ async function loadPresets() {
       if (found) applyPreset(found);
     });
   });
-  if (state.presets.length > 0) applyPreset(state.presets[0]);
+  if (state.presets.length > 0) {
+    applyPreset(state.presets[0], !document.getElementById("econProductName").value);
+  }
 }
 
 document.getElementById("jumpEconBtn").addEventListener("click", () => {
@@ -839,7 +845,11 @@ function loadRunIntoView(run) {
 }
 
 /* ---------------- Module 2: Unit Economics & Break-even ACoS ---------------- */
+let economicsRequest = 0;
+
 async function runEconomicsCalc() {
+  const request = ++economicsRequest;
+  const fee = document.getElementById("econFbaFee").value;
   const payload = {
     market: document.getElementById("econMarket").value,
     platform: document.getElementById("econPlatform").value,
@@ -847,8 +857,8 @@ async function runEconomicsCalc() {
     selling_price: Number(document.getElementById("econPrice").value) || 0.01,
     cost_cny: Number(document.getElementById("econCostCny").value) || 0,
     packaging_cny: Number(document.getElementById("econPkgCny").value) || 0,
-    weight_kg: Number(document.getElementById("econWeightKg").value) || 0.01,
-    fba_fee: Number(document.getElementById("econFbaFee").value),
+    weight_kg: Number(document.getElementById("econWeightGrams").value) / 1000 || 0.01,
+    fba_fee: fee === "" ? null : Number(fee),
     length_cm: Number(document.getElementById("econLen").value) || 0,
     width_cm: Number(document.getElementById("econWid").value) || 0,
     height_cm: Number(document.getElementById("econHei").value) || 0,
@@ -862,13 +872,14 @@ async function runEconomicsCalc() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    renderEconomicsResult(data.result);
+    if (request === economicsRequest) renderEconomicsResult(data.result, fee === "");
   } catch (err) {
+    if (request !== economicsRequest) return;
     document.getElementById("econOutput").innerHTML = `<div class="panel-box" style="color:var(--danger);">计算异常：${esc(err.message)}</div>`;
   }
 }
 
-function renderEconomicsResult(r) {
+function renderEconomicsResult(r, estimatedFee) {
   const barColors = {
     cogs: "#0F2942",
     first_mile: "#3B82F6",
@@ -919,6 +930,8 @@ function renderEconomicsResult(r) {
       <div class="econ-kpi"><div class="k">保本底价 / 20%净利价</div><div class="v">${esc(r.symbol)}${r.break_even_price ?? "-"}</div><div class="s">20% 净利建议价 ${r.target_price_20pct ? esc(r.symbol) + r.target_price_20pct : "需先降成本"}</div></div>
       <div class="econ-kpi"><div class="k">头程计费重 (实重 vs 体积重)</div><div class="v">${r.billable_weight_kg} kg</div><div class="s">${r.is_volumetric ? `⚠ 触发抛货 (${r.dim_weight_kg}kg)` : `实重主导 (体积 ${r.dim_weight_kg}kg)`}</div></div>
       <div class="econ-kpi"><div class="k">单件到仓总成本 (Landed)</div><div class="v">¥${r.landed_cost_cny}</div><div class="s">含头程 ¥${r.first_mile_cny}</div></div>
+      <div class="econ-kpi"><div class="k">广告前单件利润</div><div class="v">${esc(r.symbol)}${r.profit_before_ads_foreign}</div></div>
+      <div class="econ-kpi"><div class="k">FBA 尾程费${estimatedFee ? "（估算）" : ""}</div><div class="v">${esc(r.symbol)}${r.fba_fee}</div></div>
     </div>
 
     <div class="panel-box">
@@ -1362,7 +1375,7 @@ function renderHdPresets() {
 
 function applyHdPreset(p) {
   state.hdActivePresetId = p.id;
-  state.hdRows = JSON.parse(JSON.stringify(p.rows || []));
+  setHdRows((p.rows || []).map((row) => ({ ...row })));
   state.hdPolishResult = null;
   document.getElementById("hdMarketSelect").value = p.market || "US";
   document.getElementById("hdProductTitle").textContent = `${p.product_name}（父体 ${p.parent_sku}）`;
@@ -1374,7 +1387,6 @@ function applyHdPreset(p) {
   document.getElementById("hdPolishOutput").innerHTML = "";
   renderHdPresets();
   runHdAudit();
-  if (state.hdImages.length > 0) renderHdImages();
 }
 
 async function loadHdPresets() {
@@ -1394,72 +1406,192 @@ function getHdCopyPayload() {
   };
 }
 
-async function runHdAudit() {
-  const copy = getHdCopyPayload();
-  const data = await apiJson("api/homedecor/matrix", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      mode: "audit",
-      rows: state.hdRows,
-      ...copy,
-    }),
-  });
-  state.hdMatrixResult = data;
-  renderHdMatrix(data);
-  renderHdCompliance(data.compliance);
+const hdMatrixBody = document.getElementById("hdMatrixTbody");
+const hdMatrixStatus = document.getElementById("hdMatrixStatus");
+const hdExportWarning = document.getElementById("hdExportWarning");
+const hdDimensionFields = { length_cm: "l_cm", width_cm: "w_cm", height_cm: "h_cm" };
+
+function invalidateHdAudit() {
+  clearTimeout(state.hdAuditTimer);
+  state.hdAuditRevision += 1;
+  state.hdMatrixResult = null;
+  hdExportWarning.classList.add("hidden");
+  hdMatrixStatus.textContent = "";
+}
+
+function setHdRows(rows) {
+  invalidateHdAudit();
+  state.hdRows = rows;
+  renderHdRows();
+  document.getElementById("hdQuickFixUnitsBtn").classList.add("hidden");
   if (state.hdImages.length > 0) renderHdImages();
 }
 
-function renderHdMatrix(data) {
-  const sum = data.summary || {};
-  const rows = data.rows || [];
-  const compHits = (data.compliance && data.compliance.hits) || [];
-  const hasFixable = rows.some((r) => r.suggested_kg);
-  document.getElementById("hdQuickFixUnitsBtn").classList.toggle("hidden", !hasFixable);
-
-  document.getElementById("hdSummaryStrip").innerHTML = `
-    <div class="metric-cell"><div class="metric-k">父/子 SKU 矩阵</div><div class="metric-v">${sum.parent_count || 0} 父 / ${sum.child_count || 0} 子</div></div>
-    <div class="metric-cell"><div class="metric-k">尺寸/重量异常</div><div class="metric-v" style="color:${sum.anomaly_count ? "var(--danger)" : "var(--teal)"};">${sum.anomaly_count || 0} 行</div></div>
-    <div class="metric-cell"><div class="metric-k">FBA Oversize 预警</div><div class="metric-v" style="color:${sum.oversize_count ? "var(--amber)" : "var(--teal)"};">${sum.oversize_count || 0} 行</div></div>
-    <div class="metric-cell"><div class="metric-k">侵权/违禁词命中</div><div class="metric-v" style="color:${compHits.length ? "var(--danger)" : "var(--teal)"};">${compHits.length} 处</div></div>
-  `;
-
-  document.getElementById("hdMatrixTbody").innerHTML = rows
-    .map((r, idx) => {
-      const isParent = r.parent_child === "Parent";
-      const dimMetric = r.l_cm ? `${r.l_cm}×${r.w_cm}×${r.h_cm || "?"} cm` : "—";
-      const dimImp = r.l_in ? `${r.l_in}×${r.w_in}×${r.h_in || "?"} in` : "—";
-      const wtImp = r.weight_lb ? `${r.weight_lb} lb${r.dim_kg ? ` · 抛 ${r.dim_kg}kg` : ""}` : "";
-      const warnBadges = (r.warnings || [])
-        .map((w) => `<span class="pill-tag ${w.includes("Oversize") || w.includes("轻抛") ? "warn" : "bad"}">${esc(w)}</span>`)
-        .join("");
-
-      return `
-        <tr>
-          <td>
-            <strong>${esc(r.sku)}</strong>
-            <div><span class="pill-tag ${isParent ? "ok" : ""}" style="${isParent ? "" : "background:#F3F4F6;color:#374151;"}">${esc(r.parent_child)}</span></div>
-          </td>
-          <td>${isParent ? `<span class="muted">${esc(r.notes || "父体")}</span>` : `<div>${esc(r.color)}</div><div class="muted">${esc(r.size)}</div>`}</td>
-          <td>${isParent ? "—" : `<input class="hd-inline-input" data-hd-field="pkg_dims" data-hd-idx="${idx}" value="${esc(r.pkg_dims || "")}"><div class="hd-subval">${esc(dimImp)}</div>`}</td>
-          <td>${isParent ? "—" : `<input class="hd-inline-input" style="min-width:86px;" data-hd-field="weight" data-hd-idx="${idx}" value="${esc(r.weight || "")}"><div class="hd-subval">${esc(wtImp)}</div>`}</td>
-          <td>${isParent ? `<span class="muted">父体</span>` : `<span class="pill-tag ${r.is_oversize ? "warn" : "ok"}">${esc(r.fba_tier)}</span>`}</td>
-          <td><div class="hd-warn-list">${warnBadges || (isParent ? `<span class="muted">—</span>` : `<span class="pill-tag ok">✓ 参数合规</span>`)}</div></td>
-        </tr>`;
-    })
-    .join("");
-
-  document.querySelectorAll("[data-hd-field]").forEach((inp) => {
-    inp.addEventListener("change", () => {
-      const i = Number(inp.dataset.hdIdx);
-      const f = inp.dataset.hdField;
-      if (state.hdRows[i]) {
-        state.hdRows[i][f] = inp.value.trim();
-        runHdAudit();
-      }
-    });
+function requestHdMatrix(payload) {
+  return apiJson("api/homedecor/matrix", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
   });
+}
+
+async function runHdAudit() {
+  clearTimeout(state.hdAuditTimer);
+  const revision = ++state.hdAuditRevision;
+  try {
+    const data = await requestHdMatrix({ rows: state.hdRows, ...getHdCopyPayload() });
+    if (revision !== state.hdAuditRevision) return null;
+    state.hdMatrixResult = data;
+    data.rows.forEach((row, idx) => Object.assign(state.hdRows[idx], row));
+    renderHdAuditResults(data);
+    renderHdCompliance(data.compliance);
+    hdMatrixStatus.textContent = "体检已更新";
+    return data;
+  } catch (err) {
+    if (revision === state.hdAuditRevision) {
+      hdMatrixStatus.textContent = `体检失败：${err.message}`;
+      document.getElementById("hdStatusLabel").textContent = hdMatrixStatus.textContent;
+    }
+    return null;
+  }
+}
+
+function hdInput(field, label, value, numeric = false) {
+  const type = numeric ? 'type="number" min="0" step="any"' : 'type="text"';
+  return `<label class="hd-cell-field"><span>${label}</span><input class="hd-inline-input" ${type} data-hd-field="${field}" value="${esc(value)}"></label>`;
+}
+
+function renderHdRows() {
+  hdMatrixBody.innerHTML = state.hdRows.map((row, idx) => {
+    const isParent = row.parent_child === "Parent";
+    const dimensions = [
+      hdInput("length_cm", "长", row.length_cm ?? row.l_cm, true),
+      hdInput("width_cm", "宽", row.width_cm ?? row.w_cm, true),
+      hdInput("height_cm", "高", row.height_cm ?? row.h_cm, true),
+    ].join("");
+    return `
+      <tr data-hd-idx="${idx}">
+        <td>${isParent ? `<strong>${esc(row.sku)}</strong>` : hdInput("sku", "子 SKU", row.sku)}</td>
+        <td>${isParent ? `<span class="muted">${esc(row.notes || "父体")}</span>` : hdInput("color", "颜色", row.color) + hdInput("size", "尺寸", row.size)}</td>
+        <td>${isParent ? "—" : `<div class="hd-dimensions">${dimensions}</div><div class="hd-subval" data-hd-result="dims"></div>`}</td>
+        <td>${isParent ? "—" : `${hdInput("weight_kg", "kg", row.weight_kg, true)}<div class="hd-subval" data-hd-result="weight"></div>`}</td>
+        <td>${isParent ? "—" : hdInput("selling_price", "USD", row.price, true) + hdInput("cost_rmb", "RMB", row.cost_cny, true)}</td>
+        <td data-hd-result="tier">${isParent ? "父体" : "—"}</td>
+        <td><div class="hd-warn-list" data-hd-result="warnings"></div></td>
+        <td>${isParent ? "—" : `<div class="hd-row-actions">
+          <button type="button" class="btn ghost small" data-hd-action="profit">算利润</button>
+          <button type="button" class="link-btn subtle" data-hd-action="remove">删除</button>
+        </div>`}</td>
+      </tr>`;
+  }).join("") || '<tr><td colspan="8" class="muted">暂无 SKU 行</td></tr>';
+  state.hdRows.forEach(renderHdRowResults);
+}
+
+function renderHdRowResults(row, idx) {
+  const tr = hdMatrixBody.rows[idx];
+  const show = (name, html) => { tr.querySelector(`[data-hd-result="${name}"]`).innerHTML = html; };
+  if (row.parent_child !== "Parent") {
+    for (const [field, key] of Object.entries(hdDimensionFields)) {
+      const input = tr.querySelector(`[data-hd-field="${field}"]`);
+      if (document.activeElement !== input) input.value = row[field] ?? row[key] ?? "";
+    }
+    const weight = tr.querySelector('[data-hd-field="weight_kg"]');
+    if (document.activeElement !== weight) weight.value = row.weight_kg ?? "";
+    weight.title = row.weight ? `原始重量：${row.weight}` : "";
+    const inches = [row.l_in, row.w_in, row.h_in];
+    show("dims", inches.some((value) => value != null) ? `${inches.map((value) => value ?? "?").join(" × ")} in` : "");
+    show("weight", row.weight_lb != null ? `${row.weight_lb} lb${row.dim_kg != null ? ` · 抛重 ${row.dim_kg} kg` : ""}` : "");
+    const tierStyle = row.is_oversize || !row.l_cm || !row.w_cm || !row.h_cm || !row.weight_kg ? "warn" : "ok";
+    if (row.fba_tier) show("tier", `<span class="pill-tag ${tierStyle}">${esc(row.fba_tier)}</span>`);
+  }
+  const warnings = (row.warnings || []).map((warning) =>
+    `<span class="pill-tag ${warning.includes("Oversize") || warning.includes("轻抛") ? "warn" : "bad"}">${esc(warning)}</span>`
+  ).join("");
+  show("warnings", warnings || (row.has_anomaly === false && row.parent_child !== "Parent" ? '<span class="pill-tag ok">✓ 参数通过</span>' : "—"));
+}
+
+function renderHdAuditResults(data) {
+  const { summary: sum, rows, compliance } = data;
+  document.getElementById("hdQuickFixUnitsBtn").classList.toggle("hidden", !rows.some((row) => row.suggested_kg));
+  document.getElementById("hdSummaryStrip").innerHTML = `
+    <div class="metric-cell"><div class="metric-k">父/子 SKU 矩阵</div><div class="metric-v">${sum.parent_count} 父 / ${sum.child_count} 子</div></div>
+    <div class="metric-cell"><div class="metric-k">参数异常</div><div class="metric-v" style="color:${sum.anomaly_count ? "var(--danger)" : "var(--teal)"};">${sum.anomaly_count} 行</div></div>
+    <div class="metric-cell"><div class="metric-k">FBA Oversize 预警</div><div class="metric-v" style="color:${sum.oversize_count ? "var(--amber)" : "var(--teal)"};">${sum.oversize_count} 行</div></div>
+    <div class="metric-cell"><div class="metric-k">侵权/违禁词命中</div><div class="metric-v" style="color:${compliance.hits.length ? "var(--danger)" : "var(--teal)"};">${compliance.hits.length} 处</div></div>
+  `;
+  rows.forEach(renderHdRowResults);
+}
+
+hdMatrixBody.addEventListener("input", (event) => {
+  const input = event.target;
+  const field = input.dataset.hdField;
+  if (!field) return;
+  const row = state.hdRows[Number(input.closest("tr").dataset.hdIdx)];
+  const value = input.value.trim();
+  if (field in hdDimensionFields) {
+    for (const [dimension, key] of Object.entries(hdDimensionFields)) {
+      row[dimension] ??= row[key] ?? "";
+    }
+    row[field] = value;
+  } else if (field === "weight_kg") {
+    row.weight = value === "" ? "" : `${value} kg`;
+    row.weight_kg = value;
+  } else {
+    const storageField = { selling_price: "price", cost_rmb: "cost_cny" }[field] || field;
+    row[storageField] = value;
+  }
+  invalidateHdAudit();
+  state.hdAuditTimer = setTimeout(runHdAudit, 250);
+});
+
+hdMatrixBody.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-hd-action]");
+  if (!button) return;
+  const idx = Number(button.closest("tr").dataset.hdIdx);
+  if (button.dataset.hdAction === "remove") {
+    setHdRows(state.hdRows.filter((_, i) => i !== idx));
+    document.getElementById("hdAddSkuBtn").focus();
+    runHdAudit();
+    return;
+  }
+
+  const row = state.hdRows[idx];
+  if (!state.hdMatrixResult && !(await runHdAudit())) return;
+  if (state.hdRows[idx] !== row) return;
+  if (![row.price, row.weight_kg, row.l_cm, row.w_cm, row.h_cm].every((value) => Number(value) > 0)
+      || String(row.cost_cny ?? "").trim() === "" || !(Number(row.cost_cny) >= 0) || !row.sku) {
+    hdMatrixStatus.textContent = "请补全该子 SKU 的编码、售价、采购成本、有效包装长宽高和重量后再算利润。";
+    return;
+  }
+  const fields = {
+    econProductName: [row.sku, row.color, row.size].filter(Boolean).join(" · "),
+    econMarket: "US",
+    econPlatform: "Amazon FBA",
+    econPrice: row.price,
+    econCostCny: row.cost_cny,
+    econWeightGrams: Math.round(row.weight_kg * 1000),
+    econLen: row.l_cm,
+    econWid: row.w_cm,
+    econHei: row.h_cm,
+    econFbaFee: "",
+  };
+  for (const [id, value] of Object.entries(fields)) document.getElementById(id).value = value;
+  switchView("economics");
+});
+
+document.getElementById("hdAddSkuBtn").addEventListener("click", () => {
+  const parent = state.hdRows.find((row) => row.parent_child === "Parent")?.sku
+    || state.hdRows.find((row) => row.parent_sku)?.parent_sku || "";
+  const skus = new Set(state.hdRows.map((row) => row.sku));
+  let number = 1;
+  while (skus.has(`${parent || "HD"}-NEW-${number}`)) number += 1;
+  setHdRows([...state.hdRows, { sku: `${parent || "HD"}-NEW-${number}`, parent_sku: parent, parent_child: "Child" }]);
+  hdMatrixBody.lastElementChild.querySelector('input[data-hd-field="color"]').focus();
+  runHdAudit();
+});
+
+for (const id of ["hdRawSellingPoints", "hdRawTitle", "hdRawBullets", "hdRawKeywords", "hdMarketSelect"]) {
+  document.getElementById(id).addEventListener("input", invalidateHdAudit);
 }
 
 function renderHdCompliance(comp) {
@@ -1500,27 +1632,30 @@ function renderHdCompliance(comp) {
 
   box.innerHTML = `
     <div class="verdict-banner CAUTION" style="padding:12px 14px;margin-bottom:10px;">
-      <strong>⚠ 拦截到 ${hits.length} 处家居软装侵权/法规雷区（点击左侧「2. AI 翻译润色 + 自动消雷」可一键改写通过）</strong>
+      <strong>${hits.length ? `⚠ 命中 ${hits.length} 处。文案可通过 AI 改写后复检，颜色和尺寸变体可在表格中修正。` : "⚠ 后台 Search Terms 需要整理。"}</strong>
       ${kwWarn}
     </div>
     <div class="hd-cat-grid">${catCards}</div>
   `;
 }
 
-document.getElementById("hdQuickFixUnitsBtn").addEventListener("click", () => {
-  const audited = (state.hdMatrixResult && state.hdMatrixResult.rows) || [];
-  audited.forEach((r, idx) => {
-    if (r.suggested_kg && state.hdRows[idx]) {
-      state.hdRows[idx].weight = `${r.suggested_kg} kg`;
-    }
-  });
-  runHdAudit();
-  document.getElementById("hdStatusLabel").textContent = "已自动规范单位与异常小数点，尺寸重量已同步重算。";
+document.getElementById("hdQuickFixUnitsBtn").addEventListener("click", async () => {
+  const data = state.hdMatrixResult || await runHdAudit();
+  if (!data) return;
+  for (const row of state.hdRows) {
+    if (row.suggested_kg) row.weight = `${row.suggested_kg} kg`;
+  }
+  invalidateHdAudit();
+  if (await runHdAudit()) {
+    document.getElementById("hdStatusLabel").textContent = "已规范异常单位并重算尺寸重量。";
+  }
 });
 
+document.getElementById("hdRecalcBtn").addEventListener("click", runHdAudit);
 document.getElementById("hdAuditBtn").addEventListener("click", async () => {
-  await runHdAudit();
-  document.getElementById("hdStatusLabel").textContent = "参数与词库排雷校验已刷新。";
+  if (await runHdAudit()) {
+    document.getElementById("hdStatusLabel").textContent = "参数与词库排雷校验已刷新。";
+  }
 });
 
 document.getElementById("hdPolishBtn").addEventListener("click", async () => {
@@ -1539,7 +1674,13 @@ document.getElementById("hdPolishBtn").addEventListener("click", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(copy),
     });
+    if (JSON.stringify(copy) !== JSON.stringify(getHdCopyPayload())) {
+      st.textContent = "原文已修改，请重新润色当前文案。";
+      return;
+    }
     state.hdPolishResult = res;
+    state.hdPolishSource = JSON.stringify(copy);
+    hdExportWarning.classList.add("hidden");
     switchHdTab("copy");
     const p = res.polished || {};
     const afterOk = res.after_scan && res.after_scan.passed;
@@ -1553,7 +1694,7 @@ document.getElementById("hdPolishBtn").addEventListener("click", async () => {
     document.getElementById("hdPolishOutput").innerHTML = `
       <div class="verdict-banner ${afterOk ? "GO" : "CAUTION"}" style="margin-top:14px;padding:12px 14px;">
         <div class="verdict-title">${afterOk ? "✓ 已清除全部侵权/违禁词，润色后复检 100% 通过" : "⚠ 部分词条仍需人工复核"}</div>
-        <div class="verdict-sub">排雷清零 ${beforeHits.length} 处风险${res.repaired ? "（经强模型二次复检修复）" : ""} · 本次成本 ¥${Number(res.total_cost_rmb || 0).toFixed(4)}</div>
+        <div class="verdict-sub">改写前命中 ${beforeHits.length} 处风险${res.repaired ? "（经强模型二次复检修复）" : ""} · 本次成本 ¥${Number(res.total_cost_rmb || 0).toFixed(4)}</div>
       </div>
 
       <div class="diff-strip" style="margin-top:12px;">
@@ -1562,7 +1703,7 @@ document.getElementById("hdPolishBtn").addEventListener("click", async () => {
           <div>${esc(copy.raw_title || copy.selling_points)}</div>
         </div>
         <div class="diff-col">
-          <div class="diff-label good">合规润色后标题（可直接上架）</div>
+          <div class="diff-label good">润色后标题</div>
           <div style="font-weight:700;">${esc(p.title)}</div>
           <div class="muted" style="margin-top:4px;">中文对照：${esc(p.title_zh)}</div>
         </div>
@@ -1578,7 +1719,7 @@ document.getElementById("hdPolishBtn").addEventListener("click", async () => {
         ${notesHtml ? `<div class="muted" style="font-weight:600;">关键排雷替换记录：</div><ul class="insight-bullets">${notesHtml}</ul>` : ""}
       </div>
     `;
-    st.textContent = `✓ 文案润色与排雷完成（¥${Number(res.total_cost_rmb || 0).toFixed(4)}），可直接导出平台建档表。`;
+    st.textContent = afterOk ? "文案润色与复检通过，可导出平台建档表。" : "润色已完成，仍有文案命中需要复核。";
   } catch (err) {
     st.textContent = `润色失败：${err.message}`;
   } finally {
@@ -1593,24 +1734,23 @@ document.getElementById("hdToggleGenBtn").addEventListener("click", () => {
 });
 
 document.getElementById("hdGenExpandBtn").addEventListener("click", async () => {
-  const copy = getHdCopyPayload();
-  const data = await apiJson("api/homedecor/matrix", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+  const status = document.getElementById("hdStatusLabel");
+  try {
+    const data = await requestHdMatrix({
       mode: "expand",
       parent_sku: document.getElementById("hdGenParent").value.trim(),
       colors: document.getElementById("hdGenColors").value.trim(),
       sizes: document.getElementById("hdGenSizes").value.trim(),
       pkg_dims: document.getElementById("hdGenDims").value.trim(),
       weight: document.getElementById("hdGenWeight").value.trim(),
-      ...copy,
-    }),
-  });
-  state.hdRows = data.rows || [];
-  state.hdMatrixResult = data;
-  renderHdMatrix(data);
-  document.getElementById("hdStatusLabel").textContent = `已自动展开 ${state.hdRows.length} 行父子变体！`;
+      ...getHdCopyPayload(),
+    });
+    setHdRows(data.rows);
+    await runHdAudit();
+    status.textContent = `已自动展开 ${state.hdRows.length} 行父子变体。`;
+  } catch (err) {
+    status.textContent = `展开变体失败：${err.message}`;
+  }
 });
 
 document.getElementById("hdFileInput").addEventListener("change", async (e) => {
@@ -1623,7 +1763,7 @@ document.getElementById("hdFileInput").addEventListener("change", async (e) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ filename: file.name, content_b64: arrayBufferToBase64(buf) }),
     });
-    state.hdRows = data.rows || [];
+    setHdRows(data.rows || []);
     await runHdAudit();
     document.getElementById("hdProductMeta").textContent = `已导入工厂表：${file.name}（共 ${state.hdRows.length} 行）`;
   } catch (err) {
@@ -1633,28 +1773,57 @@ document.getElementById("hdFileInput").addEventListener("change", async (e) => {
   }
 });
 
+function showHdExportWarning(message) {
+  hdExportWarning.textContent = message;
+  hdExportWarning.classList.toggle("hidden", !message);
+  if (message) hdExportWarning.scrollIntoView({ block: "nearest" });
+}
+
 async function exportHdCsv(endpoint, filename) {
   const copy = getHdCopyPayload();
-  const resp = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      rows: state.hdRows,
-      polished: state.hdPolishResult ? state.hdPolishResult.polished : null,
-      raw_title: copy.raw_title,
-      raw_bullets: copy.raw_bullets,
-      raw_keywords: copy.raw_keywords,
-    }),
+  const polished = state.hdPolishSource === JSON.stringify(copy) ? state.hdPolishResult?.polished : null;
+  const rows = state.hdRows;
+  const body = JSON.stringify({
+    rows,
+    polished,
+    raw_title: copy.raw_title,
+    raw_bullets: copy.raw_bullets,
+    raw_keywords: copy.raw_keywords,
   });
-  const blob = await resp.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  try {
+    const audit = await requestHdMatrix({
+      rows,
+      raw_title: polished?.title || copy.raw_title,
+      raw_bullets: polished?.bullets || copy.raw_bullets,
+      raw_keywords: polished?.backend_keywords || copy.raw_keywords,
+    });
+    const hits = audit.compliance.hits.length;
+    const anomalies = audit.summary.shipping_anomaly_count;
+    showHdExportWarning(hits || anomalies
+      ? `导出预警 · 剩余合规命中 ${hits} 处，尺寸／重量异常 ${anomalies} 行。CSV 仍可下载。上架前可一键规范异常单位、核对包装尺寸，或修改命中的变体属性和文案。`
+      : "");
+  } catch (err) {
+    showHdExportWarning("导出前的体检未完成。CSV 仍可下载，请在上架前重新体检。");
+  }
+
+  try {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const url = URL.createObjectURL(await resp.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (err) {
+    showHdExportWarning(`CSV 导出失败：${err.message}`);
+  }
 }
 
 document.getElementById("hdExportAmzBtn").addEventListener("click", () => exportHdCsv("api/homedecor/export/amazon.csv", "amazon-homedecor-flatfile.csv"));

@@ -289,11 +289,12 @@ def parse_reviews_upload(filename: str, raw_bytes: bytes, max_sample: int = 30) 
     neu_pool = [it for it in parsed_items if it["stars"] is None or it["stars"] == 3]
     pos_pool = [it for it in parsed_items if it["stars"] is not None and it["stars"] >= 4]
 
+    max_sample = max(0, max_sample)
     if len(parsed_items) <= max_sample:
         selected = parsed_items
     else:
-        n_neg = min(len(neg_pool), max(12, int(max_sample * 0.5)))
-        n_neu = min(len(neu_pool), max(5, int(max_sample * 0.25)))
+        n_neg = min(len(neg_pool), max_sample, max(12, int(max_sample * 0.5)))
+        n_neu = min(len(neu_pool), max_sample - n_neg, max(5, int(max_sample * 0.25)))
         selected = neg_pool[:n_neg] + neu_pool[:n_neu]
         rem = max_sample - len(selected)
         selected.extend(pos_pool[:rem])
