@@ -772,6 +772,10 @@ async function init() {
     const detail = await apiJson(`api/runs/${encodeURIComponent(runs[0].run_id)}`);
     if (detail.run) loadRunIntoView(detail.run);
   }
+  const qTab = new URLSearchParams(location.search).get("tab");
+  if (qTab && ["insight", "listing", "social", "logs"].includes(qTab)) {
+    switchTab(qTab);
+  }
 }
 
 init();
