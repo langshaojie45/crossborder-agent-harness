@@ -77,7 +77,7 @@ async function main() {
       },
       {
         text: {
-          text: "郎少杰 · 河北东方学院 人工智能专业 · 在线体验 https://101.201.108.202/crossborder/",
+          text: "郎少杰 · 河北东方学院 · GitHub: https://github.com/langshaojie45 · 演示: https://101.201.108.202/crossborder/",
           options: {
             x: 0.55,
             y: 5.26,
@@ -186,16 +186,16 @@ async function main() {
       rectRadius: 0.06,
       fill: { color: THEME.colors.accent2 },
     });
-    s.addText("线上实时验货：https://101.201.108.202/crossborder/   |   15311719061   |   langshaojie45@gmail.com", {
-      x: 0.78,
+    s.addText("工作台：https://101.201.108.202/crossborder/   |   GitHub：https://github.com/langshaojie45   |   15311719061", {
+      x: 0.72,
       y: 4.74,
-      w: 8.44,
+      w: 8.56,
       h: 0.34,
-      fontSize: 11,
+      fontSize: 10.5,
       bold: true,
       align: "center",
       color: C.background1,
-      hyperlink: { url: "https://101.201.108.202/crossborder/" },
+      hyperlink: { url: "https://github.com/langshaojie45" },
       isTextBox: true,
       margin: 0,
     });
@@ -955,16 +955,16 @@ async function main() {
       rectRadius: 0.06,
       fill: { color: "FFFFFF", transparency: 88 },
     });
-    s.addText("郎少杰   |   15311719061   |   langshaojie45@gmail.com   |   在线演示：https://101.201.108.202/crossborder/", {
-      x: 0.78,
+    s.addText("郎少杰  |  15311719061  |  langshaojie45@gmail.com  |  GitHub：https://github.com/langshaojie45", {
+      x: 0.72,
       y: 4.65,
-      w: 8.44,
+      w: 8.56,
       h: 0.32,
-      fontSize: 11,
+      fontSize: 10.8,
       bold: true,
       align: "center",
       color: "5EEAD4",
-      hyperlink: { url: "https://101.201.108.202/crossborder/" },
+      hyperlink: { url: "https://github.com/langshaojie45" },
       isTextBox: true,
       margin: 0,
     });
